@@ -1,0 +1,38 @@
+﻿================================================================================
+  eIDASign 1.0 — Firma Digitale PAdES-LTV/LTA e Verifica eIDAS
+  Progettato e sviluppato dall'Ing. Ruggero Del Vecchio
+  con la collaborazione di Google Gemini
+  Copyright (C) 2026 Ruggero Del Vecchio — Licenza GNU GPL v3.0
+================================================================================
+
+1. REQUISITI DI SISTEMA
+   - Windows 7 SP1, Windows 8 / 8.1, Windows 10 o Windows 11
+   - Microsoft .NET Framework 4.7.2 o superiore (già incluso in Windows 10/11;
+     su Windows 7/8 scaricabile gratuitamente dal sito ufficiale Microsoft)
+   - Lettore Smart Card / Token USB / TS-CNS / CIE con relativi driver e
+     middleware installati
+
+2. AVVIO RAPIDO (VERSIONE PORTABILE)
+   - Estrarre l'intera cartella in una directory a scelta (es. Documenti,
+     Desktop o chiavetta USB) mantenendo tutti i file nella stessa cartella.
+   - Avviare il programma con doppio clic su: eIDASign.exe
+   - (Facoltativo) Fare doppio clic su "Integra_in_Windows.vbs" per creare
+     automaticamente l'icona sul Desktop e la voce "Firma con eIDASign" nel
+     menu tasto destro sui file PDF (senza richiedere diritti di Amministratore).
+     Per rimuoverli, eseguire "Rimuovi_Integrazione_Windows.vbs".
+
+3. NOTA DI SICUREZZA SU WINDOWS 10 / 11 (SMARTSCREEN)
+   - Finché i binari non saranno firmati tramite certificato Open Source
+     SignPath Foundation, al primo avvio Windows SmartScreen potrebbe mostrare
+     l'avviso "PC protetto da Windows — Autore sconosciuto": cliccare su
+     "Ulteriori informazioni" -> "Esegui comunque".
+
+4. FUNZIONALITÀ PRINCIPALI
+   - Firma elettronica qualificata/avanzata PAdES-B-LTV e PAdES-B-LTA (con Marca
+     Temporale RFC 3161 opzionale) su tutte le pagine (con fallback automatico
+     a PAdES-B-B in assenza di connessione internet).
+   - Impilamento automatico multi-firma e piena conservazione dei file PDF/A.
+   - Verifica crittografica e normativa (Reg. UE 910/2014 eIDAS e D.Lgs. 82/2005
+     CAD) per firme PAdES (.pdf), CAdES (.p7m) e XAdES (.xml) con esportazione
+     del Report di Verifica in formato PDF.
+================================================================================

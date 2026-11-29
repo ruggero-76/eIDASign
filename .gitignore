@@ -1,0 +1,7 @@
+*.exe
+*.dll
+*.zip
+*.tmp
+*.pdb
+Output/
+eIDASign_1.0_Portable/
