@@ -7,7 +7,16 @@ class Downloader {
     static void Main() {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         string[] pkgs = {
-            "itext7/7.2.5",
+            "itext7.commons/7.2.5",
+            "itext7.kernel/7.2.5",
+            "itext7.io/7.2.5",
+            "itext7.layout/7.2.5",
+            "itext7.forms/7.2.5",
+            "itext7.sign/7.2.5",
+            "itext7.barcodes/7.2.5",
+            "itext7.pdfa/7.2.5",
+            "itext7.styledxmlparser/7.2.5",
+            "itext7.svg/7.2.5",
             "Portable.BouncyCastle/1.8.9",
             "Microsoft.Extensions.Logging.Abstractions/5.0.0",
             "Microsoft.Extensions.Logging/5.0.0",
@@ -42,6 +51,6 @@ class Downloader {
                 File.Delete(zip);
             }
         }
-        Console.WriteLine("TUTTE LE LIBRERIE .DLL SONO STATE ESTRATTE CON SUCCESSO!");
+        Console.WriteLine("TUTTE LE 18 LIBRERIE .DLL SONO STATE ESTRATTE CON SUCCESSO!");
     }
 }
