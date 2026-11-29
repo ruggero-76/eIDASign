@@ -1,0 +1,101 @@
+name: Build and Sign eIDASign
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build eIDASign Portable & Installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scarica librerie NuGet (iText 7.2.5 e BouncyCastle 1.8.9)
+        shell: cmd
+        run: |
+          mkdir build_temp
+          copy dl.cs build_temp\
+          cd build_temp
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll dl.cs
+          dl.exe
+
+      - name: Compila eIDASign.exe
+        shell: cmd
+        run: |
+          copy *.cs build_temp\
+          del build_temp\dl.cs
+          copy Ceralacca_e.ico build_temp\
+          cd build_temp
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /win32icon:Ceralacca_e.ico /out:eIDASign.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Text.Encoding.CodePages.dll /r:itext.commons.dll /r:itext.kernel.dll /r:itext.io.dll /r:itext.layout.dll /r:itext.forms.dll /r:itext.sign.dll /r:itext.barcodes.dll /r:itext.pdfa.dll /r:BouncyCastle.Crypto.dll *.cs
+
+      - name: Prepara cartella eIDASign_1.0_Portable
+        shell: cmd
+        run: |
+          mkdir eIDASign_1.0_Portable
+          copy build_temp\eIDASign.exe eIDASign_1.0_Portable\
+          copy build_temp\*.dll eIDASign_1.0_Portable\
+          copy Ceralacca_e.ico eIDASign_1.0_Portable\
+          copy Ceralacca_e.pdf eIDASign_1.0_Portable\
+          copy LEGGIMI.txt eIDASign_1.0_Portable\
+          copy tsa_config.txt eIDASign_1.0_Portable\
+          copy Integra_in_Windows.vbs eIDASign_1.0_Portable\
+          copy Rimuovi_Integrazione_Windows.vbs eIDASign_1.0_Portable\
+
+      - name: Compila Installer con Inno Setup 6
+        shell: cmd
+        run: |
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" eIDASign_Setup.iss
+
+      - name: Crea archivio ZIP Portabile
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "eIDASign_1.0_Portable" -DestinationPath "Output\eIDASign_1.0_Portable.zip"
+
+      - name: Carica artefatti compilati (senza firma)
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-artifacts
+          path: |
+            eIDASign_1.0_Portable/eIDASign.exe
+            Output/eIDASign_Setup_1.0.exe
+            Output/eIDASign_1.0_Portable.zip
+
+  sign:
+    name: SignPath Code Signing & Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORG_ID != ''
+
+    steps:
+      - name: Scarica artefatti da firmare
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-artifacts
+          path: artifacts
+
+      - name: Firma installer con SignPath Foundation
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: eIDASign
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: default
+          input-artifact-path: artifacts/Output/eIDASign_Setup_1.0.exe
+          output-artifact-path: signed/eIDASign_Setup_1.0.exe
+          wait-for-completion: true
+
+      - name: Pubblica Release su GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            signed/eIDASign_Setup_1.0.exe
+            artifacts/Output/eIDASign_1.0_Portable.zip
