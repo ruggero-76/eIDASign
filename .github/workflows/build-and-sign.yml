@@ -18,14 +18,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Scarica librerie NuGet (iText 7.2.5 e BouncyCastle 1.8.9)
-        shell: cmd
+      - name: Scarica librerie NuGet ufficiali (iText 7.2.5 e BouncyCastle 1.8.9)
+        shell: pwsh
         run: |
-          mkdir build_temp
-          copy dl.cs build_temp\
-          cd build_temp
-          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll dl.cs
-          dl.exe
+          New-Item -ItemType Directory -Force -Path nuget_pkgs | Out-Null
+          New-Item -ItemType Directory -Force -Path build_temp | Out-Null
+          nuget install itext7 -Version 7.2.5 -OutputDirectory nuget_pkgs
+          nuget install Portable.BouncyCastle -Version 1.8.9 -OutputDirectory nuget_pkgs
+          nuget install System.Text.Encoding.CodePages -Version 4.7.1 -OutputDirectory nuget_pkgs
+          Get-ChildItem -Path nuget_pkgs -Recurse -Filter "*.dll" | Where-Object { $_.DirectoryName -match "\\lib\\(net461|net40|netstandard2\.0)$" } | ForEach-Object { Copy-Item $_.FullName -Destination build_temp\ -Force }
 
       - name: Compila eIDASign.exe
         shell: cmd
