@@ -26,7 +26,8 @@ jobs:
           nuget install itext7 -Version 7.2.5 -OutputDirectory nuget_pkgs
           nuget install Portable.BouncyCastle -Version 1.8.9 -OutputDirectory nuget_pkgs
           nuget install System.Text.Encoding.CodePages -Version 4.7.1 -OutputDirectory nuget_pkgs
-          Get-ChildItem -Path nuget_pkgs -Recurse -Filter "*.dll" | Where-Object { $_.DirectoryName -match "\\lib\\(net461|net40|netstandard2\.0)$" } | ForEach-Object { Copy-Item $_.FullName -Destination build_temp\ -Force }
+          Get-ChildItem -Path nuget_pkgs -Recurse -Filter "*.dll" | Where-Object { $_.DirectoryName -match "\\lib\\netstandard2\.0$" } | ForEach-Object { Copy-Item $_.FullName -Destination build_temp\ -Force }
+          Get-ChildItem -Path nuget_pkgs -Recurse -Filter "*.dll" | Where-Object { $_.DirectoryName -match "\\lib\\(net461|net40)$" } | ForEach-Object { Copy-Item $_.FullName -Destination build_temp\ -Force }
 
       - name: Compila eIDASign.exe
         shell: cmd
@@ -35,7 +36,7 @@ jobs:
           del build_temp\dl.cs
           copy Ceralacca_e.ico build_temp\
           cd build_temp
-          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /win32icon:Ceralacca_e.ico /out:eIDASign.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Text.Encoding.CodePages.dll /r:itext.commons.dll /r:itext.kernel.dll /r:itext.io.dll /r:itext.layout.dll /r:itext.forms.dll /r:itext.sign.dll /r:itext.barcodes.dll /r:itext.pdfa.dll /r:BouncyCastle.Crypto.dll *.cs
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /win32icon:Ceralacca_e.ico /out:eIDASign.exe /r:netstandard.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Text.Encoding.CodePages.dll /r:itext.commons.dll /r:itext.kernel.dll /r:itext.io.dll /r:itext.layout.dll /r:itext.forms.dll /r:itext.sign.dll /r:itext.barcodes.dll /r:itext.pdfa.dll /r:BouncyCastle.Crypto.dll *.cs
 
       - name: Carica eIDASign.exe e DLL
         uses: actions/upload-artifact@v4
