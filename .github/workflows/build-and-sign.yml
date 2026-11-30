@@ -1,4 +1,4 @@
-name: Build and Sign eIDASign
+name: Build and Release eIDASign
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
             build_temp/*.dll
 
   sign-exe:
-    name: 2. Firma eIDASign.exe con SignPath
+    name: 2. Firma eIDASign.exe con SignPath (Opzionale)
     needs: build-exe
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORG_ID != ''
@@ -135,14 +135,14 @@ jobs:
             Output/eIDASign_Setup_1.0.exe
             Output/eIDASign_1.0_Portable.zip
 
-  sign-installer-and-release:
-    name: 4. Firma Setup.exe e Pubblica Release
+  sign-installer:
+    name: 4. Firma Setup.exe con SignPath (Opzionale)
     needs: package-installer
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORG_ID != ''
 
     steps:
-      - name: Scarica Installer e Portabile
+      - name: Scarica Installer
         uses: actions/download-artifact@v4
         with:
           name: packaged-release
@@ -160,9 +160,43 @@ jobs:
           output-artifact-path: final/eIDASign_Setup_1.0.exe
           wait-for-completion: true
 
+      - name: Carica Setup.exe firmato
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-setup
+          path: final/eIDASign_Setup_1.0.exe
+
+  publish-release:
+    name: 5. Calcola Hash e Pubblica Release su GitHub
+    needs: [package-installer, sign-installer]
+    if: always() && needs.package-installer.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Scarica Pacchetti
+        uses: actions/download-artifact@v4
+        with:
+          name: packaged-release
+          path: release_files
+
+      - name: Sovrascrivi Setup.exe firmato (se disponibile)
+        if: needs.sign-installer.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-setup
+          path: release_files/Output
+
+      - name: Genera impronte di sicurezza SHA-256
+        run: |
+          cd release_files/Output
+          sha256sum eIDASign_Setup_1.0.exe eIDASign_1.0_Portable.zip > SHA256SUMS.txt
+
       - name: Pubblica Release ufficiale su GitHub
         uses: softprops/action-gh-release@v2
         with:
+          name: eIDASign ${{ github.ref_name }}
+          generate_release_notes: true
           files: |
-            final/eIDASign_Setup_1.0.exe
-            pkg/Output/eIDASign_1.0_Portable.zip
+            release_files/Output/eIDASign_Setup_1.0.exe
+            release_files/Output/eIDASign_1.0_Portable.zip
+            release_files/Output/SHA256SUMS.txt
