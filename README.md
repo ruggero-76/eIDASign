@@ -1,12 +1,9 @@
 # eIDASign 1.0 — Software Open Source di Firma Digitale PAdES-LTV/LTA e Verifica eIDAS (Windows)
 
-[![Download eIDASign 1.0](https://shields.io)](https://github.com)
-[![License: GPL v3](https://shields.io)](https://gnu.org)
-
 **eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Digitale qualificata e avanzata (PAdES-B-LTV e PAdES-B-LTA)** su documenti PDF e PDF/A, con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** di firme **PAdES (.pdf)**, **CAdES (.p7m)** e **XAdES (.xml)** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)** e il **Codice dell'Amministrazione Digitale (D.Lgs. 82/2005 — CAD)**.
 
 > **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.0.exe` o versione Portabile `.zip`):**  
-> 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com)**
+> 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com/ruggero-76/eIDASign/releases)**
 
 > ⚠️ **Nota importante sull'installazione in Windows (SmartScreen / Antivirus)**  
 > **eIDASign** è un progetto Open Source gratuito e senza scopo di lucro. Al momento gli eseguibili (`eIDASign_Setup_1.0.exe` e `eIDASign.exe`) non dispongono di una firma digitale commerciale (Code Signing), il cui costo elevato non è sostenibile per un progetto indipendente nelle fasi iniziali.  
@@ -33,7 +30,7 @@ Progettato e sviluppato da **Ruggero Del Vecchio** con la collaborazione di **Go
 ## Sicurezza, Trasparenza e Privacy
 
 * **Privacy totale (100% Locale):** `eIDASign` elabora tutti i documenti e i certificati esclusivamente in locale sul computer dell'utente. Nessun file, dato personale, PIN o impronta viene mai trasmesso a server esterni (fatta eccezione per le richieste standard OCSP/CRL delle Certification Authority e l'eventuale server TSA configurato volontariamente dall'utente).
-* **Build Riproducibile e Verificabile:** Tutti gli eseguibili e gli installer rilasciati nella sezione *Releases* sono compilati automaticamente dai server cloud di **GitHub Actions** a partire dal codice sorgente pubblico presente in questo repository (`https://github.com`), accompagnati dalle relative impronte crittografiche nel file `SHA256SUMS.txt`.
+* **Build Riproducibile e Verificabile:** Tutti gli eseguibili e gli installer rilasciati nella sezione *Releases* sono compilati automaticamente dai server cloud di **GitHub Actions** a partire dal codice sorgente pubblico presente in questo repository (`https://github.com/ruggero-76/eIDASign`), accompagnati dalle relative impronte crittografiche nel file `SHA256SUMS.txt`.
 * **Autore e Maintainer:** Ruggero Del Vecchio (`@ruggero-76`).
 
 ---
