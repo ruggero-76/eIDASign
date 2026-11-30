@@ -184,11 +184,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: signed-setup
-          path: release_files/Output
+          path: release_files
 
       - name: Genera impronte di sicurezza SHA-256
         run: |
-          cd release_files/Output
+          cd release_files
           sha256sum eIDASign_Setup_1.0.exe eIDASign_1.0_Portable.zip > SHA256SUMS.txt
 
       - name: Pubblica Release ufficiale su GitHub
@@ -197,6 +197,6 @@ jobs:
           name: eIDASign ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            release_files/Output/eIDASign_Setup_1.0.exe
-            release_files/Output/eIDASign_1.0_Portable.zip
-            release_files/Output/SHA256SUMS.txt
+            release_files/eIDASign_Setup_1.0.exe
+            release_files/eIDASign_1.0_Portable.zip
+            release_files/SHA256SUMS.txt
