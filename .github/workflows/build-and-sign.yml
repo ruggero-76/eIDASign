@@ -33,7 +33,7 @@ jobs:
         shell: cmd
         run: |
           copy *.cs build_temp\
-          del build_temp\dl.cs
+          if exist build_temp\dl.cs del build_temp\dl.cs
           copy Ceralacca_e.ico build_temp\
           cd build_temp
           C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /win32icon:Ceralacca_e.ico /out:eIDASign.exe /r:netstandard.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Text.Encoding.CodePages.dll /r:itext.commons.dll /r:itext.kernel.dll /r:itext.io.dll /r:itext.layout.dll /r:itext.forms.dll /r:itext.sign.dll /r:itext.barcodes.dll /r:itext.pdfa.dll /r:BouncyCastle.Crypto.dll *.cs
@@ -100,40 +100,41 @@ jobs:
           name: signed-exe
           path: signed_exe
 
-      - name: Prepara cartella eIDASign_1.0_Portable
+      - name: Prepara cartella eIDASign_1.1_Portable
         shell: cmd
         run: |
-          mkdir eIDASign_1.0_Portable
+          mkdir eIDASign_1.1_Portable
           if exist signed_exe\eIDASign.exe (
-            copy signed_exe\eIDASign.exe eIDASign_1.0_Portable\
+            copy signed_exe\eIDASign.exe eIDASign_1.1_Portable\
           ) else (
-            copy raw\eIDASign.exe eIDASign_1.0_Portable\
+            copy raw\eIDASign.exe eIDASign_1.1_Portable\
           )
-          copy raw\*.dll eIDASign_1.0_Portable\
-          copy Ceralacca_e.ico eIDASign_1.0_Portable\
-          copy Ceralacca_e.pdf eIDASign_1.0_Portable\
-          copy LEGGIMI.txt eIDASign_1.0_Portable\
-          copy tsa_config.txt eIDASign_1.0_Portable\
-          copy Integra_in_Windows.vbs eIDASign_1.0_Portable\
-          copy Rimuovi_Integrazione_Windows.vbs eIDASign_1.0_Portable\
+          copy raw\*.dll eIDASign_1.1_Portable\
+          copy Ceralacca_e.ico eIDASign_1.1_Portable\
+          copy Ceralacca_e.pdf eIDASign_1.1_Portable\
+          copy LEGGIMI.txt eIDASign_1.1_Portable\
+          if exist tsa_config.txt copy tsa_config.txt eIDASign_1.1_Portable\
+          if exist *.TTF copy *.TTF eIDASign_1.1_Portable\
+          copy Integra_in_Windows.vbs eIDASign_1.1_Portable\
+          copy Rimuovi_Integrazione_Windows.vbs eIDASign_1.1_Portable\
 
       - name: Compila Installer con Inno Setup 6
         shell: cmd
         run: |
-          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" eIDASign_Setup.iss
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" eIDASign_Setup_1.1.iss
 
       - name: Crea archivio ZIP Portabile
         shell: pwsh
         run: |
-          Compress-Archive -Path "eIDASign_1.0_Portable" -DestinationPath "Output\eIDASign_1.0_Portable.zip"
+          Compress-Archive -Path "eIDASign_1.1_Portable" -DestinationPath "Output\eIDASign_1.1_Portable.zip"
 
       - name: Carica Installer e Portabile
         uses: actions/upload-artifact@v4
         with:
           name: packaged-release
           path: |
-            Output/eIDASign_Setup_1.0.exe
-            Output/eIDASign_1.0_Portable.zip
+            Output/eIDASign_Setup_1.1.exe
+            Output/eIDASign_1.1_Portable.zip
 
   sign-installer:
     name: 4. Firma Setup.exe con SignPath (Opzionale)
@@ -148,7 +149,7 @@ jobs:
           name: packaged-release
           path: pkg
 
-      - name: Firma eIDASign_Setup_1.0.exe con SignPath Foundation
+      - name: Firma eIDASign_Setup_1.1.exe con SignPath Foundation
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -156,15 +157,15 @@ jobs:
           project-slug: eIDASign
           signing-policy-slug: release-signing
           artifact-configuration-slug: default
-          input-artifact-path: pkg/Output/eIDASign_Setup_1.0.exe
-          output-artifact-path: final/eIDASign_Setup_1.0.exe
+          input-artifact-path: pkg/Output/eIDASign_Setup_1.1.exe
+          output-artifact-path: final/eIDASign_Setup_1.1.exe
           wait-for-completion: true
 
       - name: Carica Setup.exe firmato
         uses: actions/upload-artifact@v4
         with:
           name: signed-setup
-          path: final/eIDASign_Setup_1.0.exe
+          path: final/eIDASign_Setup_1.1.exe
 
   publish-release:
     name: 5. Calcola Hash e Pubblica Release su GitHub
@@ -189,7 +190,7 @@ jobs:
       - name: Genera impronte di sicurezza SHA-256
         run: |
           cd release_files
-          sha256sum eIDASign_Setup_1.0.exe eIDASign_1.0_Portable.zip > SHA256SUMS.txt
+          sha256sum eIDASign_Setup_1.1.exe eIDASign_1.1_Portable.zip > SHA256SUMS.txt
 
       - name: Pubblica Release ufficiale su GitHub
         uses: softprops/action-gh-release@v2
@@ -197,6 +198,6 @@ jobs:
           name: eIDASign ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            release_files/eIDASign_Setup_1.0.exe
-            release_files/eIDASign_1.0_Portable.zip
+            release_files/eIDASign_Setup_1.1.exe
+            release_files/eIDASign_1.1_Portable.zip
             release_files/SHA256SUMS.txt
