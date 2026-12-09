@@ -23,7 +23,7 @@ namespace eIDASign
 
     public static class VerificaEngine
     {
-        public static void AvviaVerificaConCalendario()
+        public static void AvviaVerificaConCalendario(FormatoFirmaScelto? formatoFiltro = null)
         {
             DateTime dataRif = DateTime.Now;
             using (Form dlg = new Form { Text = "eIDASign - Data di Verifica", Size = new Size(360, 175), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, BackColor = Color.White, Font = new Font("Segoe UI", 9.5f) })
@@ -37,7 +37,24 @@ namespace eIDASign
                 dataRif = dtp.Value;
             }
             string filePath = null;
-            using (OpenFileDialog ofd = new OpenFileDialog { Title = "Seleziona il file firmato da verificare (PDF, P7M o XML)", Filter = "Documenti Firmati (*.pdf;*.p7m;*.xml)|*.pdf;*.p7m;*.xml|PDF PAdES (*.pdf)|*.pdf|Buste CAdES (*.p7m)|*.p7m|Firme XAdES (*.xml)|*.xml" })
+            string dlgTitle = "Seleziona il file firmato da verificare (PDF, P7M o XML)";
+            string dlgFilter = "Documenti Firmati (*.pdf;*.p7m;*.xml)|*.pdf;*.p7m;*.xml|PDF PAdES (*.pdf)|*.pdf|Buste CAdES (*.p7m)|*.p7m|Firme XAdES (*.xml)|*.xml";
+            if (formatoFiltro == FormatoFirmaScelto.PAdES)
+            {
+                dlgTitle = "Seleziona il documento PDF firmato da verificare";
+                dlgFilter = "Documenti PDF firmati (*.pdf)|*.pdf";
+            }
+            else if (formatoFiltro == FormatoFirmaScelto.CAdES)
+            {
+                dlgTitle = "Seleziona la busta CAdES (.p7m) da verificare";
+                dlgFilter = "Buste crittografiche CAdES (*.p7m)|*.p7m";
+            }
+            else if (formatoFiltro == FormatoFirmaScelto.XAdES)
+            {
+                dlgTitle = "Seleziona il documento XML firmato da verificare";
+                dlgFilter = "Documenti XML firmati (*.xml)|*.xml";
+            }
+            using (OpenFileDialog ofd = new OpenFileDialog { Title = dlgTitle, Filter = dlgFilter })
             {
                 if (ofd.ShowDialog() != DialogResult.OK) return;
                 filePath = ofd.FileName;
@@ -53,8 +70,20 @@ namespace eIDASign
                 {
                     string nomeEst = Path.GetFileNameWithoutExtension(filePath);
                     if (!Path.HasExtension(nomeEst)) nomeEst += ".bin";
+                    string destEst = Path.Combine(dir, nomeEst);
                     if (MessageBox.Show("La busta CAdES contiene il documento originale (" + nomeEst + ").\nVuoi estrarlo nella stessa cartella?", "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                        File.WriteAllBytes(Path.Combine(dir, nomeEst), contP7m);
+                    {
+                        try
+                        {
+                            if (File.Exists(destEst)) File.SetAttributes(destEst, FileAttributes.Normal);
+                            File.WriteAllBytes(destEst, contP7m);
+                        }
+                        catch
+                        {
+                            string altEst = Path.Combine(dir, Path.GetFileNameWithoutExtension(nomeEst) + "_estratto" + Path.GetExtension(nomeEst));
+                            File.WriteAllBytes(altEst, contP7m);
+                        }
+                    }
                 }
                 bool salvaPdf = false;
                 using (AnteprimaVerificaForm ant = new AnteprimaVerificaForm(filePath, dataRif, hasDss, firme)) { ant.ShowDialog(); salvaPdf = ant.SalvaRichiesto; }
@@ -68,7 +97,6 @@ namespace eIDASign
             }
             catch (Exception ex) { MessageBox.Show("Errore verifica:\n" + ex.Message, "eIDASign", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
-
         private static List<InfoFirmaVerificata> AnalizzaPdf(string srcPdf, DateTime dataVer, out bool hasDss)
         {
             List<InfoFirmaVerificata> lista = new List<InfoFirmaVerificata>();
@@ -105,6 +133,6 @@ namespace eIDASign
 
         public static string CostruisciCatenaCaPulita(X509Certificate2 c2) { return TsaVerifierHelper.CostruisciCatenaCaTsa(c2, new List<BcX509.X509Certificate>()); }
         public static bool IsFeq(BcX509.X509Certificate c) { try { Asn1OctetString e = c.GetExtensionValue(X509Extensions.QCStatements); if (e == null) return false; string d = BitConverter.ToString(e.GetOctets()); return d.Contains("04-00-8E-46-01-01") || d.Contains("04-00-8E-46-01-04"); } catch { return false; } }
-        public static string EstraiUrlCaPuliti(BcX509.X509Certificate c) { List<string> r = new List<string>(); try { Asn1OctetString a = c.GetExtensionValue(X509Extensions.AuthorityInfoAccess); if (a != null) foreach (AccessDescription ad in AuthorityInformationAccess.GetInstance(Asn1Object.FromByteArray(a.GetOctets())).GetAccessDescriptions()) r.Add((ad.AccessMethod.Id == "1.3.6.1.5.5.7.48.1" ? "OCSP: " : "CA Issuers: ") + ad.AccessLocation.Name.ToString()); } catch { } return r.Count > 0 ? string.Join("\n", r.Distinct()) : "Informazioni incluse nella catena di certificazione"; }
+        public static string EstraiUrlCaPuliti(BcX509.X509Certificate c) { List<string> r = new List<string>(); try { Asn1OctetString a = c.GetExtensionValue(X509Extensions.AuthorityInfoAccess); if (a != null) foreach (AccessDescription ad in AuthorityInformationAccess.GetInstance(Asn1Object.FromByteArray(a.GetOctets())).GetAccessDescriptions()) { string u = ad.AccessLocation.Name.ToString(); if (u.StartsWith("http", StringComparison.OrdinalIgnoreCase)) r.Add((ad.AccessMethod.Id == "1.3.6.1.5.5.7.48.1" ? "OCSP: " : "CA Issuers: ") + u); } } catch { } return r.Count > 0 ? string.Join("\n", r.Distinct()) : "Informazioni incluse nella catena di certificazione"; }
     }
 }

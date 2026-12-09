@@ -23,6 +23,10 @@ namespace eIDASign
         const float PAD_TOP = 1.5f;
         const float PAD_BOT = 3.1f;
 
+        private static readonly DeviceRgb COL_VERDONE = new DeviceRgb(21, 101, 52);
+        private static readonly DeviceRgb COL_BLU_SCURO = new DeviceRgb(30, 58, 138);
+        private static readonly DeviceRgb COL_GRANATA = new DeviceRgb(153, 27, 27);
+
         public static void CreaReport(string srcFile, string destRep, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
         {
             string sha256 = CertHelper.CalcolaSha256(srcFile);
@@ -50,22 +54,41 @@ namespace eIDASign
                 int i = 1;
                 foreach (InfoFirmaVerificata f in firme)
                 {
+                    bool isFeq = !string.IsNullOrEmpty(f.LivelloStr) && f.LivelloStr.Contains("FEQ");
+                    bool isValida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA");
+                    DeviceRgb colEsito = !isValida ? COL_GRANATA : (isFeq ? COL_VERDONE : COL_BLU_SCURO);
+                    DeviceRgb colLivello = isFeq ? COL_VERDONE : COL_BLU_SCURO;
+
                     doc.Add(new Paragraph("Dettaglio Firma #" + i + " (" + f.NomeCampo + ")").SetFont(fBold).SetFontSize(11f).SetMarginTop(6).SetMarginBottom(4));
                     Table tS = new Table(UnitValue.CreatePercentArray(new float[] { 27f, 73f })).UseAllAvailableWidth().SetMarginBottom(10);
-                    RigaEsito(tS, "Esito Integrità:", f.EsitoStr, fBold, fReg);
-                    Riga(tS, "Tipologia Firma eIDAS:", f.LivelloStr, fBold, fReg);
+                    RigaEsito(tS, "Esito Integrità:", f.EsitoStr, fBold, fReg, colEsito);
+                    RigaLivello(tS, "Tipologia Firma eIDAS:", f.LivelloStr, fBold, fReg, colLivello);
                     Riga(tS, "Firmatario:", f.Firmatario, fBold, fBold);
                     Riga(tS, "Ente Certificatore (CA):", f.Ente + "\nSeriale Certificato: " + f.Seriale, fBold, fReg);
-                    Riga(tS, "Stato alla Data di Verifica:", f.StatoVerificaStr, fBold, fReg);
+
+                    bool certScaduto = !string.IsNullOrEmpty(f.StatoVerificaStr) && f.StatoVerificaStr.StartsWith("SCADUTO");
+                    RigaColorata(tS, "Stato alla Data di Verifica:", f.StatoVerificaStr, fBold, certScaduto ? fBold : fReg, certScaduto ? COL_GRANATA : null);
+
                     Riga(tS, "Catena Certification Authority:", f.CatenaCa, fBold, fReg);
                     Riga(tS, "Info / Punti Verifica CA:", f.UrlCa, fBold, fReg);
-                    Riga(tS, "Data / Ora Apposizione:", f.StatoFirmaStr, fBold, fReg);
+
+                    bool nonValAllaFirma = !string.IsNullOrEmpty(f.StatoFirmaStr) && f.StatoFirmaStr.Contains("NON valido");
+                    DeviceRgb colQuadre = nonValAllaFirma ? COL_GRANATA : colLivello;
+                    RigaDataApposizione(tS, "Data / Ora Apposizione:", f.StatoFirmaStr, fBold, fReg, colQuadre);
+
                     if (f.HaMarcaTemporale)
                     {
-                        Riga(tS, "Marca Temporale (TSA):", f.MarcaTemporaleStr, fBold, fReg);
+                        bool tsaNonValida = !string.IsNullOrEmpty(f.MarcaTemporaleStr) && f.MarcaTemporaleStr.Contains("NON VALIDA");
+                        bool tsaQual = !string.IsNullOrEmpty(f.MarcaTemporaleStr) && f.MarcaTemporaleStr.Contains("Qualificata");
+                        DeviceRgb colTsa = tsaNonValida ? COL_GRANATA : (tsaQual ? COL_VERDONE : COL_BLU_SCURO);
+                        RigaColorata(tS, "Marca Temporale (TSA):", f.MarcaTemporaleStr, fBold, fBold, colTsa);
+
                         Riga(tS, "Autorità / Ente TSA:", f.EnteTsa, fBold, fReg);
                         Riga(tS, "Certificato TSA:", f.CertificatoTsa, fBold, fReg);
-                        Riga(tS, "Stato TSA alla Data di Verifica:", f.StatoTsa, fBold, fReg);
+
+                        bool tsaScaduta = !string.IsNullOrEmpty(f.StatoTsa) && f.StatoTsa.StartsWith("SCADUTO");
+                        RigaColorata(tS, "Stato TSA alla Data di Verifica:", f.StatoTsa, fBold, tsaScaduta ? fBold : fReg, tsaScaduta ? COL_GRANATA : null);
+
                         Riga(tS, "Catena Certification Authority TSA:", f.CatenaCaTsa, fBold, fReg);
                         Riga(tS, "Info / Punti Verifica CA TSA:", f.UrlCaTsa, fBold, fReg);
                     }
@@ -74,7 +97,6 @@ namespace eIDASign
                 }
                 doc.Close();
             }
-
             using (PdfReader rTmp = new PdfReader(tmpRep))
             using (PdfWriter wFin = new PdfWriter(destRep))
             using (PdfDocument fin = new PdfDocument(rTmp, wFin))
@@ -118,17 +140,65 @@ namespace eIDASign
 
         private static void Riga(Table t, string k, string v, PdfFont fk, PdfFont fv)
         {
-            t.AddCell(CreaCella(new Paragraph(k).SetFont(fk).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
-            t.AddCell(CreaCella(new Paragraph(v).SetFont(fv).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), false));
+            RigaColorata(t, k, v, fk, fv, null);
         }
 
-        private static void RigaEsito(Table t, string k, string v, PdfFont fBold, PdfFont fReg)
+        private static void RigaColorata(Table t, string k, string v, PdfFont fk, PdfFont fv, Color colVal)
+        {
+            t.AddCell(CreaCella(new Paragraph(k).SetFont(fk).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
+            Paragraph pv = new Paragraph(v).SetFont(fv).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
+            if (colVal != null) pv.SetFontColor(colVal);
+            t.AddCell(CreaCella(pv, false));
+        }
+
+        private static void RigaDataApposizione(Table t, string k, string v, PdfFont fBold, PdfFont fReg, Color colQuadre)
+        {
+            t.AddCell(CreaCella(new Paragraph(k).SetFont(fBold).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
+            Paragraph p = new Paragraph().SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
+            int brIdx = !string.IsNullOrEmpty(v) ? v.IndexOf('[') : -1;
+            if (brIdx > 0)
+            {
+                p.Add(new Text(v.Substring(0, brIdx)).SetFont(fReg));
+                p.Add(new Text(v.Substring(brIdx)).SetFont(fBold).SetFontColor(colQuadre));
+            }
+            else
+            {
+                p.Add(new Text(v).SetFont(fBold).SetFontColor(colQuadre));
+            }
+            t.AddCell(CreaCella(p, false));
+        }
+
+        private static void RigaLivello(Table t, string k, string v, PdfFont fBold, PdfFont fReg, Color colPrimaRiga)
+        {
+            t.AddCell(CreaCella(new Paragraph(k).SetFont(fBold).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
+            Paragraph p = new Paragraph().SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
+            int nl = v.IndexOf('\n');
+            if (nl > 0)
+            {
+                p.Add(new Text(v.Substring(0, nl)).SetFont(fBold).SetFontColor(colPrimaRiga));
+                p.Add(new Text(v.Substring(nl)).SetFont(fReg));
+            }
+            else
+            {
+                p.Add(new Text(v).SetFont(fBold).SetFontColor(colPrimaRiga));
+            }
+            t.AddCell(CreaCella(p, false));
+        }
+
+        private static void RigaEsito(Table t, string k, string v, PdfFont fBold, PdfFont fReg, Color colEsito)
         {
             t.AddCell(CreaCella(new Paragraph(k).SetFont(fBold).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
             Paragraph p = new Paragraph().SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
             int idx = v.IndexOf('—');
-            if (idx > 0) { p.Add(new Text(v.Substring(0, idx + 1)).SetFont(fBold)); p.Add(new Text(v.Substring(idx + 1)).SetFont(fReg)); }
-            else { p.Add(new Text(v).SetFont(fBold)); }
+            if (idx > 0)
+            {
+                p.Add(new Text(v.Substring(0, idx + 1)).SetFont(fBold).SetFontColor(colEsito));
+                p.Add(new Text(v.Substring(idx + 1)).SetFont(fReg).SetFontColor(colEsito));
+            }
+            else
+            {
+                p.Add(new Text(v).SetFont(fBold).SetFontColor(colEsito));
+            }
             t.AddCell(CreaCella(p, false));
         }
 

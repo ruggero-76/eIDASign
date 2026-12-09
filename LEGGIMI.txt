@@ -1,5 +1,5 @@
 ﻿================================================================================
-  eIDASign 1.0 — Firma Digitale PAdES-LTV/LTA e Verifica eIDAS
+  eIDASign 1.1 — Firma Digitale e Verifica eIDAS
   Progettato e sviluppato dall'Ing. Ruggero Del Vecchio
   con la collaborazione di Google Gemini
   Copyright (C) 2026 Ruggero Del Vecchio — Licenza GNU GPL v3.0
@@ -18,8 +18,8 @@
    - Avviare il programma con doppio clic su: eIDASign.exe
    - (Facoltativo) Fare doppio clic su "Integra_in_Windows.vbs" per creare
      automaticamente l'icona sul Desktop e la voce "Firma con eIDASign" nel
-     menu tasto destro sui file PDF (senza richiedere diritti di Amministratore).
-     Per rimuoverli, eseguire "Rimuovi_Integrazione_Windows.vbs".
+     menu tasto destro sui file PDF, P7M e XML (senza richiedere diritti di
+     Amministratore). Per rimuoverli, eseguire "Rimuovi_Integrazione_Windows.vbs".
 
 3. NOTA DI SICUREZZA SU WINDOWS 10 / 11 (SMARTSCREEN)
    - Finché i binari non saranno firmati tramite certificato Open Source
@@ -28,11 +28,43 @@
      "Ulteriori informazioni" -> "Esegui comunque".
 
 4. FUNZIONALITÀ PRINCIPALI
-   - Firma elettronica qualificata/avanzata PAdES-B-LTV e PAdES-B-LTA (con Marca
-     Temporale RFC 3161 opzionale) su tutte le pagine (con fallback automatico
-     a PAdES-B-B in assenza di connessione internet).
-   - Impilamento automatico multi-firma e piena conservazione dei file PDF/A.
+   - Firma digitale PAdES-B-LTV / LTA (.pdf) con sigillo grafico DataMatrix o
+     Ceralacca su tutte le pagine, impilamento automatico multi-firma e piena
+     conservazione dei file PDF/A (fallback automatico a PAdES-B-B se offline).
+   - Firma digitale CAdES-B-LTV / LTA (.p7m) per qualsiasi tipologia di file
+     (.pdf, .docx, .dwg/.dxf, .zip, immagini, ecc.) e co-firme parallele su
+     buste .p7m già firmate (fallback automatico a CAdES-B-B se offline).
+   - Firma digitale XAdES-B-LTV / LTA (.xml) XML-DSig / XAdES Enveloped
+     (anche su documenti .xml già firmati) per Fatture Elettroniche e atti
+     amministrativi (fallback automatico a XAdES-B-B se offline).
+   - Apposizione opzionale di Marca Temporale (TSA RFC 3161) con cronologia
+     degli ultimi 3 server utilizzati salvata nella cartella utente.
    - Verifica crittografica e normativa (Reg. UE 910/2014 eIDAS e D.Lgs. 82/2005
-     CAD) per firme PAdES (.pdf), CAdES (.p7m) e XAdES (.xml) con esportazione
-     del Report di Verifica in formato PDF.
+     CAD) selettiva per formato (.pdf, .p7m, .xml), estrazione del file
+     originale dalle buste .p7m ed esportazione del Report di Verifica in PDF.
+
+5. NOVITÀ E MIGLIORIE DELLA VERSIONE 1.1
+   Nuove funzionalità:
+   - Firma digitale CAdES-B-LTV / LTA (.p7m) per qualsiasi tipologia di file e
+     co-firme parallele su buste .p7m già firmate (fallback a CAdES-B-B offline).
+   - Firma digitale XAdES-B-LTV / LTA (.xml) XML-DSig / XAdES Enveloped anche su
+     documenti .xml già firmati (fallback a XAdES-B-B offline).
+   - Interfaccia a schede dedicate (PAdES, CAdES, XAdES) con riquadri
+     informativi contestuali e pulsante di verifica selettiva per formato.
+
+   Migliorie:
+   - Interoperabilità e conformità agli standard europei (ETSI / eIDAS / AgID)
+     per garantire la piena validazione sui principali verificatori ufficiali
+     nazionali ed europei.
+   - Controfirme PAdES incrementali ad alta compatibilità: consente di
+     aggiungere firme PAdES-B-LTV / LTA anche su PDF già firmati con altri
+     software nazionali o europei mantenendo valide tutte le firme apposte.
+   - Riconoscimento e verifica avanzata delle Marche Temporali (TSA RFC 3161)
+     con controllo crittografico dell'impronta digitale associata alla firma.
+   - Verifica potenziata per CAdES (.p7m) e XAdES (.xml) su catene CA, dati
+     LTV/OCSP/CRL e firme multiple.
+   - Anteprima e Report PDF a codice cromatico ad alto contrasto (verdone
+     scuro per qualificate, blu scuro per avanzate/elettroniche, rosso granata
+     per scadenze o anomalie) ottimizzato anche per stampa in bianco e nero.
+   - Cronologia degli ultimi 3 server TSA memorizzata in %AppData%\eIDASign.
 ================================================================================

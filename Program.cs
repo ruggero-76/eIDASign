@@ -1,5 +1,5 @@
 ﻿/*
- * eIDASign - Software Open Source di Firma Digitale PAdES-LTV/LTA e Verifica eIDAS
+ * eIDASign - Software Open Source di Firma Digitale PAdES / CAdES / XAdES e Verifica eIDAS
  * Progettato e sviluppato da Ruggero Del Vecchio con la collaborazione di Google Gemini
  * Copyright (C) 2026 Ruggero Del Vecchio
  * Rilasciato sotto licenza GNU General Public License v3.0 (GPLv3)
@@ -34,7 +34,7 @@ namespace eIDASign
             Application.Run(new MainForm(fileIniziale));
         }
 
-        public static void EseguiProcessoFirma(string inputPdf)
+        public static void EseguiProcessoFirma(string inputFile, FormatoFirmaScelto formato)
         {
             try
             {
@@ -44,48 +44,86 @@ namespace eIDASign
                 string nomeFirmatario = CertHelper.EstraiNomeFirmatario(cert);
                 string enteCertificatore = CertHelper.EstraiEnteCertificatore(cert);
                 string serialeCert = cert.SerialNumber;
-                string sha256PreFirma = CertHelper.CalcolaSha256(inputPdf);
+                string sha256PreFirma = CertHelper.CalcolaSha256(inputFile);
                 string idFirma = Guid.NewGuid().ToString("N").Substring(0, 16).ToUpper();
                 DateTime adesso = DateTime.Now;
                 string dataOraStr = adesso.ToString("dd.MM.yyyy HH:mm:ss");
 
-                string dir = Path.GetDirectoryName(inputPdf);
-                string nomeSenzaEst = Path.GetFileNameWithoutExtension(inputPdf);
-                string outputPdf = nomeSenzaEst.EndsWith("_signed", StringComparison.OrdinalIgnoreCase)
-                    ? inputPdf
-                    : Path.Combine(dir, nomeSenzaEst + "_signed.pdf");
-
-                string tempSignedPdf = Path.Combine(dir, "_tmp_pades_" + Guid.NewGuid().ToString("N") + ".pdf");
-                string tempLtvPdf = Path.Combine(dir, "_tmp_ltv_" + Guid.NewGuid().ToString("N") + ".pdf");
-
+                string dir = Path.GetDirectoryName(inputFile);
+                string nomeSenzaEst = Path.GetFileNameWithoutExtension(inputFile);
                 bool conTsa = !string.IsNullOrWhiteSpace(TSA_URL);
-                PdfSignerEngine.FirmaPAdES(
-                    inputPdf, tempSignedPdf, cert,
-                    nomeFirmatario, enteCertificatore, serialeCert,
-                    dataOraStr, idFirma, sha256PreFirma, adesso,
-                    TSA_URL, TSA_USER, TSA_PASS
-                );
+                string outputFile, statoProfilo;
 
-                bool ltvOk = PdfSignerEngine.ApplicaLTV(tempSignedPdf, tempLtvPdf);
-                string fileFinalePronto = ltvOk ? tempLtvPdf : tempSignedPdf;
+                if (formato == FormatoFirmaScelto.PAdES)
+                {
+                    outputFile = nomeSenzaEst.EndsWith("_signed", StringComparison.OrdinalIgnoreCase)
+                        ? inputFile
+                        : Path.Combine(dir, nomeSenzaEst + "_signed.pdf");
 
-                if (File.Exists(outputPdf)) File.Delete(outputPdf);
-                File.Move(fileFinalePronto, outputPdf);
+                    string tempSignedPdf = Path.Combine(dir, "_tmp_pades_" + Guid.NewGuid().ToString("N") + ".pdf");
+                    string tempLtvPdf = Path.Combine(dir, "_tmp_ltv_" + Guid.NewGuid().ToString("N") + ".pdf");
 
-                if (File.Exists(tempSignedPdf)) File.Delete(tempSignedPdf);
-                if (File.Exists(tempLtvPdf)) File.Delete(tempLtvPdf);
+                    PdfSignerEngine.FirmaPAdES(
+                        inputFile, tempSignedPdf, cert,
+                        nomeFirmatario, enteCertificatore, serialeCert,
+                        dataOraStr, idFirma, sha256PreFirma, adesso,
+                        TSA_URL, TSA_USER, TSA_PASS
+                    );
 
-                string statoLtv = ltvOk
-                    ? (conTsa ? "Profilo: PAdES-B-LTA (Marca Temporale TSA + validazione a lungo termine OCSP/CRL)" : "Profilo: PAdES-LTV (validazione a lungo termine incorporata via OCSP/CRL)")
-                    : (conTsa ? "Profilo: PAdES-B-T (Marca Temporale TSA incorporata)" : "Profilo: PAdES-BES (offline o OCSP non raggiungibile)");
+                    bool ltvOk = PdfSignerEngine.ApplicaLTV(tempSignedPdf, tempLtvPdf);
+                    string fileFinalePronto = ltvOk ? tempLtvPdf : tempSignedPdf;
+
+                    if (File.Exists(outputFile)) File.Delete(outputFile);
+                    File.Move(fileFinalePronto, outputFile);
+                    if (File.Exists(tempSignedPdf)) File.Delete(tempSignedPdf);
+                    if (File.Exists(tempLtvPdf)) File.Delete(tempLtvPdf);
+
+                    statoProfilo = ltvOk
+                        ? (conTsa ? "Profilo: PAdES-B-LTA (Marca Temporale TSA + validazione a lungo termine OCSP/CRL)" : "Profilo: PAdES-B-LTV (validazione a lungo termine incorporata via OCSP/CRL)")
+                        : (conTsa ? "Profilo: PAdES-B-T (Marca Temporale TSA incorporata)" : "Profilo: PAdES-B-B (offline o OCSP non raggiungibile)");
+                }
+                else if (formato == FormatoFirmaScelto.CAdES)
+                {
+                    outputFile = inputFile.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase)
+                        ? inputFile
+                        : inputFile + ".p7m";
+
+                    string tempP7m = Path.Combine(dir, "_tmp_cades_" + Guid.NewGuid().ToString("N") + ".p7m");
+                    bool ltvOk, tsaOk;
+                    CadesSignerEngine.FirmaCAdES(inputFile, tempP7m, cert, adesso, out ltvOk, out tsaOk, TSA_URL, TSA_USER, TSA_PASS);
+
+                    if (File.Exists(outputFile)) File.Delete(outputFile);
+                    File.Move(tempP7m, outputFile);
+
+                    statoProfilo = (tsaOk && ltvOk) ? "Profilo: CAdES-B-LTA (Marca Temporale TSA + validazione a lungo termine OCSP/CRL)"
+                        : (ltvOk ? "Profilo: CAdES-B-LTV (validazione a lungo termine incorporata via OCSP/CRL)"
+                        : (tsaOk ? "Profilo: CAdES-B-T (Marca Temporale TSA incorporata)" : "Profilo: CAdES-B-B (offline o OCSP non raggiungibile)"));
+                }
+                else
+                {
+                    outputFile = nomeSenzaEst.EndsWith("_signed", StringComparison.OrdinalIgnoreCase)
+                        ? inputFile
+                        : Path.Combine(dir, nomeSenzaEst + "_signed.xml");
+
+                    string tempXml = Path.Combine(dir, "_tmp_xades_" + Guid.NewGuid().ToString("N") + ".xml");
+                    bool ltvOk, tsaOk;
+                    XadesSignerEngine.FirmaXAdES(inputFile, tempXml, cert, adesso, out ltvOk, out tsaOk, TSA_URL, TSA_USER, TSA_PASS);
+
+                    if (File.Exists(outputFile)) File.Delete(outputFile);
+                    File.Move(tempXml, outputFile);
+
+                    statoProfilo = (tsaOk && ltvOk) ? "Profilo: XAdES-B-LTA (Marca Temporale TSA + validazione a lungo termine OCSP/CRL)"
+                        : (ltvOk ? "Profilo: XAdES-B-LTV (validazione a lungo termine incorporata via OCSP/CRL)"
+                        : (tsaOk ? "Profilo: XAdES-B-T (Marca Temporale TSA incorporata)" : "Profilo: XAdES-B-B (offline o OCSP non raggiungibile)"));
+                }
 
                 MessageBox.Show(
                     "Documento firmato con successo!\n\n" +
                     "Firmatario: " + nomeFirmatario + "\n" +
                     "Ente: " + enteCertificatore + "\n" +
                     "Data e ora: " + dataOraStr + "\n" +
-                    statoLtv + "\n\n" +
-                    "File salvato in:\n" + outputPdf,
+                    statoProfilo + "\n\n" +
+                    "File salvato in:\n" + outputFile,
                     "eIDASign - Firma completata",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information

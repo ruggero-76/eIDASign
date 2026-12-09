@@ -10,6 +10,11 @@ namespace eIDASign
     {
         public bool SalvaRichiesto { get; private set; }
 
+        private static readonly Color COL_VERDONE = Color.FromArgb(21, 101, 52);
+        private static readonly Color COL_BLU_SCURO = Color.FromArgb(30, 58, 138);
+        private static readonly Color COL_GRANATA = Color.FromArgb(153, 27, 27);
+        private static readonly Color COL_TESTO_BASE = Color.FromArgb(51, 65, 85);
+
         public AnteprimaVerificaForm(string srcFile, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
         {
             this.Text = "eIDASign - Esito Verifica Firme Digitali";
@@ -38,7 +43,6 @@ namespace eIDASign
             this.CancelButton = btnChiudi;
             this.Controls.AddRange(new Control[] { btnSalva, btnChiudi });
         }
-
         private void PopolaRiepilogo(RichTextBox rtb, string srcFile, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
         {
             string prof = TsaVerifierHelper.CostruisciDescrizioneProfilo(srcFile, hasDss, firme);
@@ -53,27 +57,40 @@ namespace eIDASign
             int idx = 1;
             foreach (InfoFirmaVerificata f in firme)
             {
-                AggiungiTitolo(rtb, "DETTAGLIO FIRMA #" + idx + " (" + f.NomeCampo + ")\n");
-                bool valida = f.EsitoStr.StartsWith("VALIDA");
-                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
-                rtb.SelectionColor = Color.FromArgb(30, 41, 59);
-                rtb.AppendText("Esito Integrità: ");
-                rtb.SelectionColor = valida ? Color.FromArgb(22, 101, 52) : Color.FromArgb(185, 28, 28);
-                rtb.AppendText(f.EsitoStr + "\n");
+                bool isFeq = !string.IsNullOrEmpty(f.LivelloStr) && f.LivelloStr.Contains("FEQ");
+                bool valida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA");
+                Color colEsito = !valida ? COL_GRANATA : (isFeq ? COL_VERDONE : COL_BLU_SCURO);
+                Color colLivello = isFeq ? COL_VERDONE : COL_BLU_SCURO;
 
-                AggiungiCoppia(rtb, "Tipologia Firma eIDAS: ", f.LivelloStr);
-                AggiungiCoppia(rtb, "Firmatario: ", f.Firmatario);
+                AggiungiTitolo(rtb, "DETTAGLIO FIRMA #" + idx + " (" + f.NomeCampo + ")\n");
+                AggiungiCoppia(rtb, "Esito Integrità: ", f.EsitoStr, colEsito, true);
+                AggiungiLivello(rtb, "Tipologia Firma eIDAS: ", f.LivelloStr, colLivello);
+                AggiungiCoppia(rtb, "Firmatario: ", f.Firmatario, COL_TESTO_BASE, true);
                 AggiungiCoppia(rtb, "Ente Certificatore (CA): ", f.Ente + "\nSeriale Certificato: " + f.Seriale);
-                AggiungiCoppia(rtb, "Stato alla Data di Verifica: ", f.StatoVerificaStr);
+
+                bool certScaduto = !string.IsNullOrEmpty(f.StatoVerificaStr) && f.StatoVerificaStr.StartsWith("SCADUTO");
+                AggiungiCoppia(rtb, "Stato alla Data di Verifica: ", f.StatoVerificaStr, certScaduto ? COL_GRANATA : COL_TESTO_BASE, certScaduto);
+
                 AggiungiCoppia(rtb, "Catena Certification Authority: ", f.CatenaCa);
                 AggiungiCoppia(rtb, "Info / Punti Verifica CA: ", f.UrlCa);
-                AggiungiCoppia(rtb, "Data / Ora Apposizione: ", f.StatoFirmaStr);
+
+                bool nonValAllaFirma = !string.IsNullOrEmpty(f.StatoFirmaStr) && f.StatoFirmaStr.Contains("NON valido");
+                Color colQuadre = nonValAllaFirma ? COL_GRANATA : colLivello;
+                AggiungiDataApposizione(rtb, "Data / Ora Apposizione: ", f.StatoFirmaStr, colQuadre);
+
                 if (f.HaMarcaTemporale)
                 {
-                    AggiungiCoppia(rtb, "Marca Temporale (TSA): ", f.MarcaTemporaleStr);
+                    bool tsaNonValida = !string.IsNullOrEmpty(f.MarcaTemporaleStr) && f.MarcaTemporaleStr.Contains("NON VALIDA");
+                    bool tsaQual = !string.IsNullOrEmpty(f.MarcaTemporaleStr) && f.MarcaTemporaleStr.Contains("Qualificata");
+                    Color colTsa = tsaNonValida ? COL_GRANATA : (tsaQual ? COL_VERDONE : COL_BLU_SCURO);
+                    AggiungiCoppia(rtb, "Marca Temporale (TSA): ", f.MarcaTemporaleStr, colTsa, true);
+
                     AggiungiCoppia(rtb, "Autorità / Ente TSA: ", f.EnteTsa);
                     AggiungiCoppia(rtb, "Certificato TSA: ", f.CertificatoTsa);
-                    AggiungiCoppia(rtb, "Stato TSA alla Data di Verifica: ", f.StatoTsa);
+
+                    bool tsaScaduta = !string.IsNullOrEmpty(f.StatoTsa) && f.StatoTsa.StartsWith("SCADUTO");
+                    AggiungiCoppia(rtb, "Stato TSA alla Data di Verifica: ", f.StatoTsa, tsaScaduta ? COL_GRANATA : COL_TESTO_BASE, tsaScaduta);
+
                     AggiungiCoppia(rtb, "Catena Certification Authority TSA: ", f.CatenaCaTsa);
                     AggiungiCoppia(rtb, "Info / Punti Verifica CA TSA: ", f.UrlCaTsa);
                 }
@@ -84,6 +101,61 @@ namespace eIDASign
         }
 
         private void AggiungiTitolo(RichTextBox rtb, string txt) { rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold); rtb.SelectionColor = Color.FromArgb(2, 132, 199); rtb.AppendText(txt); }
-        private void AggiungiCoppia(RichTextBox rtb, string k, string v) { rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold); rtb.SelectionColor = Color.FromArgb(30, 41, 59); rtb.AppendText(k); rtb.SelectionFont = new Font(rtb.Font, FontStyle.Regular); rtb.SelectionColor = Color.FromArgb(51, 65, 85); rtb.AppendText(v + "\n"); }
+
+        private void AggiungiCoppia(RichTextBox rtb, string k, string v, Color? colVal = null, bool boldVal = false)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(30, 41, 59);
+            rtb.AppendText(k);
+            rtb.SelectionFont = new Font(rtb.Font, boldVal ? FontStyle.Bold : FontStyle.Regular);
+            rtb.SelectionColor = colVal ?? COL_TESTO_BASE;
+            rtb.AppendText(v + "\n");
+        }
+
+        private void AggiungiDataApposizione(RichTextBox rtb, string k, string v, Color colQuadre)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(30, 41, 59);
+            rtb.AppendText(k);
+            int brIdx = !string.IsNullOrEmpty(v) ? v.IndexOf('[') : -1;
+            if (brIdx > 0)
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Regular);
+                rtb.SelectionColor = COL_TESTO_BASE;
+                rtb.AppendText(v.Substring(0, brIdx));
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colQuadre;
+                rtb.AppendText(v.Substring(brIdx) + "\n");
+            }
+            else
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colQuadre;
+                rtb.AppendText(v + "\n");
+            }
+        }
+
+        private void AggiungiLivello(RichTextBox rtb, string k, string v, Color colPrimaRiga)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(30, 41, 59);
+            rtb.AppendText(k);
+            int nl = v.IndexOf('\n');
+            if (nl > 0)
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colPrimaRiga;
+                rtb.AppendText(v.Substring(0, nl));
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Regular);
+                rtb.SelectionColor = COL_TESTO_BASE;
+                rtb.AppendText(v.Substring(nl) + "\n");
+            }
+            else
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colPrimaRiga;
+                rtb.AppendText(v + "\n");
+            }
+        }
     }
 }

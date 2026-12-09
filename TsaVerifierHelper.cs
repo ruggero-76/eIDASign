@@ -27,10 +27,11 @@ namespace eIDASign
                 if (tsaCert != null)
                 {
                     X509Certificate2 tc2 = new X509Certificate2(tsaCert.GetEncoded());
-                    string qual = VerificaEngine.IsFeq(tsaCert) ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)";
+                    bool isQts = IsTsaQualificata(tst, tsaCert, tc2);
+                    string qual = isQts ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)";
                     string certCn = tc2.GetNameInfo(X509NameType.SimpleName, false);
                     string enteBase = EstraiOrganizzazione(tc2.Subject) ?? CertHelper.EstraiEnteCertificatore(tc2);
-                    enteTsa = FormattaEnteConVatIt(tc2, false, enteBase);
+                    enteTsa = FormattaEnteConVatIt(tc2, false, enteBase, tsaCert);
                     certTsa = certCn + "\nSeriale Certificato: " + tc2.SerialNumber;
                     statoTsa = dataVer >= tc2.NotBefore && dataVer <= tc2.NotAfter ? "ATTIVO (Valido dal " + tc2.NotBefore.ToString("dd.MM.yyyy") + " al " + tc2.NotAfter.ToString("dd.MM.yyyy") + ")" : "SCADUTO il " + tc2.NotAfter.ToString("dd.MM.yyyy");
                     catenaCaTsa = CostruisciCatenaCaTsa(tc2, allCerts);
@@ -41,6 +42,41 @@ namespace eIDASign
                 return dtTsa.ToString("dd.MM.yyyy HH:mm:ss") + " — Marca Temporale RFC 3161 verificata";
             }
             catch { return "Non presente"; }
+        }
+
+        public static bool IsTsaQualificata(TimeStampToken tst, BcX509.X509Certificate tsaCert, X509Certificate2 tc2)
+        {
+            if (VerificaEngine.IsFeq(tsaCert)) return true;
+
+            string policyOid = "";
+            try { policyOid = tst.TimeStampInfo.Policy ?? ""; } catch { }
+            if (policyOid == "0.4.0.19422.1.1") return true;
+
+            try
+            {
+                Asn1OctetString cpExt = tsaCert.GetExtensionValue(X509Extensions.CertificatePolicies);
+                if (cpExt != null)
+                {
+                    string cpHex = BitConverter.ToString(cpExt.GetOctets());
+                    if (cpHex.Contains("04-00-8F-5E-01-01")) return true;
+                }
+            }
+            catch { }
+
+            string dnAll = (tc2.Subject + " " + tc2.Issuer).ToUpperInvariant();
+            if (dnAll.Contains("EIDAS") || dnAll.Contains("QUALIFIED") || dnAll.Contains("QUALIFICAT")) return true;
+
+            string[] qtspNoti = new string[] {
+                "MINISTERO DELLA DIFESA", "ARUBA", "INFOCERT", "NAMIRIAL",
+                "POSTE ITALIANE", "POSTECOM", "INTESI GROUP", "ACTALIS",
+                "INFOCAMERE", "ZUCCHETTI", "TRUST TECHNOLOGIES", "TIM",
+                "REGISTER.IT", "LEPIDA", "REGIONE LOMBARDIA", "CONSIGLIO NAZIONALE DEL NOTARIATO",
+                "BANCA D'ITALIA", "AGENZIA DELLE ENTRATE", "INPS", "SOGEI", "POLIGRAFICO"
+            };
+            foreach (string q in qtspNoti)
+                if (dnAll.Contains(q)) return true;
+
+            return false;
         }
 
         public static string CostruisciCatenaCaTsa(X509Certificate2 tc2, List<BcX509.X509Certificate> extraBc)
@@ -59,11 +95,11 @@ namespace eIDASign
             return r.Count > 0 ? string.Join("\n", r) : "Ente Emittente: " + CertHelper.EstraiEnteCertificatore(tc2);
         }
 
-        private static string EstraiPuntiVerificaTsa(BcX509.X509Certificate c)
+        public static string EstraiPuntiVerificaTsa(BcX509.X509Certificate c)
         {
             List<string> r = new List<string>();
-            try { Asn1OctetString a = c.GetExtensionValue(X509Extensions.AuthorityInfoAccess); if (a != null) foreach (AccessDescription ad in AuthorityInformationAccess.GetInstance(Asn1Object.FromByteArray(a.GetOctets())).GetAccessDescriptions()) r.Add((ad.AccessMethod.Id == "1.3.6.1.5.5.7.48.1" ? "OCSP: " : "CA Issuers: ") + ad.AccessLocation.Name.ToString()); } catch { }
-            try { Asn1OctetString crlExt = c.GetExtensionValue(X509Extensions.CrlDistributionPoints); if (crlExt != null) foreach (DistributionPoint dp in CrlDistPoint.GetInstance(Asn1Object.FromByteArray(crlExt.GetOctets())).GetDistributionPoints()) if (dp.DistributionPointName != null && dp.DistributionPointName.PointType == DistributionPointName.FullName) foreach (GeneralName gn in GeneralNames.GetInstance(dp.DistributionPointName.Name).GetNames()) if (gn.TagNo == GeneralName.UniformResourceIdentifier) r.Add("CRL: " + gn.Name.ToString()); } catch { }
+            try { Asn1OctetString a = c.GetExtensionValue(X509Extensions.AuthorityInfoAccess); if (a != null) foreach (AccessDescription ad in AuthorityInformationAccess.GetInstance(Asn1Object.FromByteArray(a.GetOctets())).GetAccessDescriptions()) { string u = ad.AccessLocation.Name.ToString(); if (u.StartsWith("http", StringComparison.OrdinalIgnoreCase)) r.Add((ad.AccessMethod.Id == "1.3.6.1.5.5.7.48.1" ? "OCSP: " : "CA Issuers: ") + u); } } catch { }
+            try { Asn1OctetString crlExt = c.GetExtensionValue(X509Extensions.CrlDistributionPoints); if (crlExt != null) foreach (DistributionPoint dp in CrlDistPoint.GetInstance(Asn1Object.FromByteArray(crlExt.GetOctets())).GetDistributionPoints()) if (dp.DistributionPointName != null && dp.DistributionPointName.PointType == DistributionPointName.FullName) foreach (GeneralName gn in GeneralNames.GetInstance(dp.DistributionPointName.Name).GetNames()) if (gn.TagNo == GeneralName.UniformResourceIdentifier) { string u = gn.Name.ToString(); if (u.StartsWith("http", StringComparison.OrdinalIgnoreCase)) r.Add("CRL: " + u); } } catch { }
             return r.Count > 0 ? string.Join("\n", r.Distinct()) : "Dati inclusi nel token RFC 3161";
         }
 
@@ -84,24 +120,46 @@ namespace eIDASign
 
         public static string FormattaFirmatarioConCodice(X509Certificate2 c2, string nomeBase)
         {
-            Match m = Regex.Match(c2.Subject, @"(?:SERIALNUMBER|2\.5\.4\.5)\s*=\s*([^,]+)", RegexOptions.IgnoreCase);
+            Match m = Regex.Match(c2.Subject, @"(?:OID\.2\.5\.4\.5|SERIALNUMBER|2\.5\.4\.5)\s*=\s*([^,]+)", RegexOptions.IgnoreCase);
             if (!m.Success) return nomeBase;
             string raw = m.Groups.Cast<Group>().Skip(1).First().Value.Trim();
             int dash = raw.IndexOf('-');
             return nomeBase + " (" + ((dash > 0) ? (raw.Substring(0, dash) + ": " + raw.Substring(dash + 1)) : raw) + ")";
         }
 
-        public static string FormattaEnteConVatIt(X509Certificate2 c2, bool daIssuer, string nomeBase)
+        public static string FormattaEnteConVatIt(X509Certificate2 c2, bool daIssuer, string nomeBase, BcX509.X509Certificate bcCert = null)
         {
             string dn = daIssuer ? c2.Issuer : c2.Subject;
             Match m = Regex.Match(dn, @"(?:OID\.2\.5\.4\.97|2\.5\.4\.97|organizationIdentifier)\s*=\s*([^,]+)", RegexOptions.IgnoreCase);
-            if (!m.Success && daIssuer)
-                m = Regex.Match(c2.Subject, @"(?:OID\.2\.5\.4\.97|2\.5\.4\.97|organizationIdentifier)\s*=\s*([^,]+)", RegexOptions.IgnoreCase);
-            if (!m.Success) return nomeBase;
-            string raw = m.Groups.Cast<Group>().Skip(1).First().Value.Trim().Trim('"');
-            int dash = raw.IndexOf('-');
-            string fmt = (dash > 0) ? (raw.Substring(0, dash) + ": " + raw.Substring(dash + 1)) : raw;
-            return nomeBase + " (" + fmt + ")";
+            if (!m.Success)
+                m = Regex.Match(daIssuer ? c2.Subject : c2.Issuer, @"(?:OID\.2\.5\.4\.97|2\.5\.4\.97|organizationIdentifier)\s*=\s*([^,]+)", RegexOptions.IgnoreCase);
+            if (m.Success)
+            {
+                string raw = m.Groups.Cast<Group>().Skip(1).First().Value.Trim().Trim('"');
+                int dash = raw.IndexOf('-');
+                string fmt = (dash > 0) ? (raw.Substring(0, dash) + ": " + raw.Substring(dash + 1)) : raw;
+                return nomeBase + " (" + fmt + ")";
+            }
+
+            if (bcCert != null)
+            {
+                try
+                {
+                    var vals = bcCert.SubjectDN.GetValueList(X509Name.SerialNumber);
+                    if (vals == null || vals.Count == 0)
+                        vals = bcCert.IssuerDN.GetValueList(X509Name.SerialNumber);
+                    if (vals != null && vals.Count > 0)
+                    {
+                        string rawSn = vals.Cast<object>().First().ToString().Trim();
+                        int dash = rawSn.IndexOf('-');
+                        string fmtSn = (dash > 0) ? (rawSn.Substring(0, dash) + ": " + rawSn.Substring(dash + 1)) : ("ID: " + rawSn);
+                        return nomeBase + " (" + fmtSn + ")";
+                    }
+                }
+                catch { }
+            }
+
+            return nomeBase;
         }
 
         private static string EstraiOrganizzazione(string subject) { Match m = Regex.Match(subject, @"(?:^|,\s*)O\s*=\s*(""[^""]+""|[^,]+)"); return m.Success ? m.Groups.Cast<Group>().Skip(1).First().Value.Trim().Trim('"') : null; }
