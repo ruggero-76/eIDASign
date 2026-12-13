@@ -1,6 +1,6 @@
 # eIDASign 1.1 — Software Open Source di Firma Digitale e Verifica eIDAS (Windows)
 
-**eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Digitale qualificata e avanzata** nei tre formati standard europei **PAdES-B-LTV/LTA (`.pdf`)**, **CAdES-B-LTV/LTA (`.p7m`)** e **XAdES-B-LTV/LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
+**eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Elettronica Qualificata (FEQ)** e la **Firma Elettronica Avanzata (FEA)** nei tre formati standard europei **PAdES-B-LTV/LTA (`.pdf`)**, **CAdES-B-LTV/LTA (`.p7m`)** e **XAdES-B-LTV/LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
 
 > **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.1.exe` o versione Portabile `.zip`):**  
 > 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com/ruggero-76/eIDASign/releases/tag/v1.1)**
