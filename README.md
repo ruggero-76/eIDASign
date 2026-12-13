@@ -21,7 +21,7 @@ Progettato e sviluppato da **Ruggero Del Vecchio** con la collaborazione di **Go
 
 * **Firma Digitale PAdES, CAdES e XAdES (LTV / LTA):**
   * **PAdES-B-LTV / LTA (`.pdf`):** firma grafica con sigillo DataMatrix (con impronta SHA-256) o Ceralacca su tutte le pagine, impilamento automatico multi-firma, piena conservazione dei documenti **PDF/A** e controfirme incrementali ad alta compatibilità anche su PDF firmati con altri software.
-  * **CAdES-B-LTV / LTA (`.p7m`):** imbusta qualsiasi tipologia di file (`.pdf`, `.docx`, `.dwg/.dxf`, `.zip`, immagini, ecc.) e supporta co-firme parallele su buste `.p7m` già firmate.
+  * **CAdES-B-LTV / LTA (`.p7m`):** imbusta qualsiasi tipologia di file (`.pdf`, `.doc/.docx`, `.dwg/.dxf`, `.odt`, `.zip`, immagini, ecc.) e supporta co-firme parallele su buste `.p7m` già firmate.
   * **XAdES-B-LTV / LTA (`.xml`):** firma XML-DSig / XAdES *Enveloped* (anche multi-firma) per Fatture Elettroniche e atti amministrativi.
 * **Compatibilità Hardware Completa:** Funziona con Smart Card, Token USB, Carta Nazionale dei Servizi (CNS / TS-CNS), Carta d'Identità Elettronica (CIE) e dispositivi di firma Aruba, InfoCert, Namirial, Poste, Intesi Group, ecc.
 * **Validazione a Lungo Termine (LTV) e Marca Temporale RFC 3161:** Incorpora automaticamente le risposte OCSP / CRL e supporta qualsiasi server TSA RFC 3161 (con memorizzazione degli ultimi 3 server utilizzati e fallback intelligente ai profili `-B-LTV`, `-B-T` e `-B-B` in assenza di connessione).
