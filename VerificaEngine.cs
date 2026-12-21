@@ -36,29 +36,44 @@ namespace eIDASign
                 if (dlg.ShowDialog() != DialogResult.OK) return;
                 dataRif = dtp.Value;
             }
-            string filePath = null;
-            string dlgTitle = "Seleziona il file firmato da verificare (PDF, P7M o XML)";
+
+            string[] filesSelezionati;
+            string dlgTitle = "Seleziona uno o più file firmati da verificare (PDF, P7M o XML)";
             string dlgFilter = "Documenti Firmati (*.pdf;*.p7m;*.xml)|*.pdf;*.p7m;*.xml|PDF PAdES (*.pdf)|*.pdf|Buste CAdES (*.p7m)|*.p7m|Firme XAdES (*.xml)|*.xml";
             if (formatoFiltro == FormatoFirmaScelto.PAdES)
             {
-                dlgTitle = "Seleziona il documento PDF firmato da verificare";
+                dlgTitle = "Seleziona uno o più documenti PDF firmati da verificare";
                 dlgFilter = "Documenti PDF firmati (*.pdf)|*.pdf";
             }
             else if (formatoFiltro == FormatoFirmaScelto.CAdES)
             {
-                dlgTitle = "Seleziona la busta CAdES (.p7m) da verificare";
+                dlgTitle = "Seleziona una o più buste CAdES (.p7m) da verificare";
                 dlgFilter = "Buste crittografiche CAdES (*.p7m)|*.p7m";
             }
             else if (formatoFiltro == FormatoFirmaScelto.XAdES)
             {
-                dlgTitle = "Seleziona il documento XML firmato da verificare";
+                dlgTitle = "Seleziona uno o più documenti XML firmati da verificare";
                 dlgFilter = "Documenti XML firmati (*.xml)|*.xml";
             }
-            using (OpenFileDialog ofd = new OpenFileDialog { Title = dlgTitle, Filter = dlgFilter })
+
+            using (OpenFileDialog ofd = new OpenFileDialog { Title = dlgTitle, Filter = dlgFilter, Multiselect = true })
             {
-                if (ofd.ShowDialog() != DialogResult.OK) return;
-                filePath = ofd.FileName;
+                if (ofd.ShowDialog() != DialogResult.OK || ofd.FileNames.Length == 0) return;
+                filesSelezionati = ofd.FileNames;
             }
+
+            if (filesSelezionati.Length == 1)
+            {
+                EseguiVerificaSingola(filesSelezionati[0], dataRif);
+            }
+            else
+            {
+                EseguiVerificaMultipla(filesSelezionati, dataRif);
+            }
+        }
+
+        private static void EseguiVerificaSingola(string filePath, DateTime dataRif)
+        {
             try
             {
                 bool hasDss = false; byte[] contP7m = null; string profCades = null;
@@ -68,8 +83,10 @@ namespace eIDASign
                 string dir = Path.GetDirectoryName(filePath);
                 if (isP7m && contP7m != null && contP7m.Length > 0)
                 {
-                    string nomeEst = Path.GetFileNameWithoutExtension(filePath);
-                    if (!Path.HasExtension(nomeEst)) nomeEst += ".bin";
+                    string nomeEst = Path.GetFileName(filePath);
+                    while (nomeEst.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase))
+                        nomeEst = nomeEst.Substring(0, nomeEst.Length - 4);
+                    if (string.IsNullOrEmpty(nomeEst) || !Path.HasExtension(nomeEst)) nomeEst += ".bin";
                     string destEst = Path.Combine(dir, nomeEst);
                     if (MessageBox.Show("La busta CAdES contiene il documento originale (" + nomeEst + ").\nVuoi estrarlo nella stessa cartella?", "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     {
@@ -97,6 +114,111 @@ namespace eIDASign
             }
             catch (Exception ex) { MessageBox.Show("Errore verifica:\n" + ex.Message, "eIDASign", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
+
+        private static void EseguiVerificaMultipla(string[] files, DateTime dataRif)
+        {
+            List<RisultatoVerificaSingoloFile> risultati = new List<RisultatoVerificaSingoloFile>();
+            Dictionary<string, byte[]> estrattiCades = new Dictionary<string, byte[]>();
+
+            using (BatchProgressForm prog = new BatchProgressForm(
+                files,
+                (fileInput, idx, tot) =>
+                {
+                    RisultatoVerificaSingoloFile res = new RisultatoVerificaSingoloFile
+                    {
+                        FilePath = fileInput,
+                        DataVerifica = dataRif
+                    };
+                    try
+                    {
+                        bool hasDss = false;
+                        byte[] contP7m = null;
+                        string profCades = null;
+                        bool isP7m = fileInput.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase);
+                        bool isXml = fileInput.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+
+                        res.Firme = isP7m
+                            ? CadesVerifier.AnalizzaP7m(fileInput, dataRif, out contP7m, out profCades)
+                            : (isXml ? XadesVerifier.AnalizzaXml(fileInput, dataRif) : AnalizzaPdf(fileInput, dataRif, out hasDss));
+                        res.HasDss = hasDss;
+
+                        if (isP7m && contP7m != null && contP7m.Length > 0)
+                            estrattiCades[fileInput] = contP7m;
+                    }
+                    catch (Exception ex)
+                    {
+                        res.ErroreLettura = ex.Message;
+                    }
+                    risultati.Add(res);
+                    int numFirme = res.Firme != null ? res.Firme.Count : 0;
+                    if (!string.IsNullOrEmpty(res.ErroreLettura))
+                        return "ERRORE LETTURA";
+                    return numFirme == 1 ? "(1 firma)" : "(" + numFirme + " firme)";
+                },
+                ModalitaBatch.VerificaMultiFile))
+            {
+                prog.ShowDialog();
+            }
+
+            if (risultati.Count == 0) return;
+
+            if (estrattiCades.Count > 0)
+            {
+                if (MessageBox.Show("Trovate " + estrattiCades.Count + " buste CAdES (.p7m) con documento originale incorporato.\n\nVuoi procedere con l'estrazione massiva dei documenti originali?",
+                    "eIDASign - Estrazione Massiva Documenti CAdES", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    using (BatchDestinationDialog dlgDest = new BatchDestinationDialog(estrattiCades.Count, ModalitaBatch.EstrazioneCadesMassiva))
+                    {
+                        if (dlgDest.ShowDialog() == DialogResult.OK)
+                        {
+                            bool usaCartellaDiversa = dlgDest.UsaCartellaDiversa;
+                            string cartellaScelta = dlgDest.CartellaDestinazione;
+                            string[] chiaviP7m = estrattiCades.Keys.ToArray();
+
+                            using (BatchProgressForm progEst = new BatchProgressForm(
+                                chiaviP7m,
+                                (fileP7m, idx, tot) =>
+                                {
+                                    byte[] dati = estrattiCades[fileP7m];
+                                    string dirOut = usaCartellaDiversa ? cartellaScelta : Path.GetDirectoryName(fileP7m);
+                                    if (!Directory.Exists(dirOut))
+                                        Directory.CreateDirectory(dirOut);
+
+                                    string nomeEst = Path.GetFileName(fileP7m);
+                                    while (nomeEst.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase))
+                                        nomeEst = nomeEst.Substring(0, nomeEst.Length - 4);
+                                    if (string.IsNullOrEmpty(nomeEst) || !Path.HasExtension(nomeEst))
+                                        nomeEst += ".bin";
+
+                                    string destEst = Path.Combine(dirOut, nomeEst);
+                                    try
+                                    {
+                                        if (File.Exists(destEst))
+                                            File.SetAttributes(destEst, FileAttributes.Normal);
+                                        File.WriteAllBytes(destEst, dati);
+                                    }
+                                    catch
+                                    {
+                                        string altEst = Path.Combine(dirOut, Path.GetFileNameWithoutExtension(nomeEst) + "_estratto" + Path.GetExtension(nomeEst));
+                                        File.WriteAllBytes(altEst, dati);
+                                    }
+                                    return "ESTRATTO -> " + nomeEst;
+                                },
+                                ModalitaBatch.EstrazioneCadesMassiva))
+                            {
+                                progEst.ShowDialog();
+                            }
+                        }
+                    }
+                }
+            }
+
+            using (AnteprimaVerificaForm ant = new AnteprimaVerificaForm(risultati))
+            {
+                ant.ShowDialog();
+            }
+        }
+
         private static List<InfoFirmaVerificata> AnalizzaPdf(string srcPdf, DateTime dataVer, out bool hasDss)
         {
             List<InfoFirmaVerificata> lista = new List<InfoFirmaVerificata>();

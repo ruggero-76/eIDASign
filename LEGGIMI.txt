@@ -1,5 +1,5 @@
 ﻿================================================================================
-  eIDASign 1.1 — Firma Digitale e Verifica eIDAS
+  eIDASign 1.2 — Firma Digitale e Verifica eIDAS
   Progettato e sviluppato dall'Ing. Ruggero Del Vecchio
   con la collaborazione di Google Gemini
   Copyright (C) 2026 Ruggero Del Vecchio — Licenza GNU GPL v3.0
@@ -28,22 +28,55 @@
      "Ulteriori informazioni" -> "Esegui comunque".
 
 4. FUNZIONALITÀ PRINCIPALI
-   - Firma digitale PAdES-B-LTV / LTA (.pdf) con sigillo grafico DataMatrix o
-     Ceralacca su tutte le pagine, impilamento automatico multi-firma e piena
-     conservazione dei file PDF/A (fallback automatico a PAdES-B-B se offline).
-   - Firma digitale CAdES-B-LTV / LTA (.p7m) per qualsiasi tipologia di file
-     (.pdf, .docx, .dwg/.dxf, .zip, immagini, ecc.) e co-firme parallele su
-     buste .p7m già firmate (fallback automatico a CAdES-B-B se offline).
-   - Firma digitale XAdES-B-LTV / LTA (.xml) XML-DSig / XAdES Enveloped
-     (anche su documenti .xml già firmati) per Fatture Elettroniche e atti
-     amministrativi (fallback automatico a XAdES-B-B se offline).
+   - Firma digitale PAdES-B-LTV / LTA (.pdf) singola o massiva con sigillo
+     grafico DataMatrix o Ceralacca su tutte le pagine o su pagina/e e/o
+     intervalli di pagine selezionati (opzionale), impilamento automatico
+     multi-firma e piena conservazione dei file PDF/A (fallback automatico a
+     PAdES-B-B se offline).
+   - Firma digitale CAdES-B-LTV / LTA (.p7m) singola o massiva per qualsiasi
+     tipologia di file (.pdf, .docx, .dwg/.dxf, .zip, immagini, ecc.) e
+     co-firme parallele su buste .p7m già firmate (fallback automatico a
+     CAdES-B-B se offline).
+   - Firma digitale XAdES-B-LTV / LTA (.xml) singola o massiva XML-DSig / XAdES
+     Enveloped (anche su documenti .xml già firmati) per Fatture Elettroniche e
+     atti amministrativi (fallback automatico a XAdES-B-B se offline).
    - Apposizione opzionale di Marca Temporale (TSA RFC 3161) con cronologia
      degli ultimi 3 server utilizzati salvata nella cartella utente.
    - Verifica crittografica e normativa (Reg. UE 910/2014 eIDAS e D.Lgs. 82/2005
-     CAD) selettiva per formato (.pdf, .p7m, .xml), estrazione del file
-     originale dalle buste .p7m ed esportazione del Report di Verifica in PDF.
+     CAD) singola o multi-file selettiva per formato (.pdf, .p7m, .xml),
+     decodifica ed estrazione singola o massiva di buste .p7m (anche annidate
+     "a matrioska") ed esportazione singola o massiva dei Report PDF.
 
-5. NOVITÀ E MIGLIORIE DELLA VERSIONE 1.1
+5. NOVITÀ E MIGLIORIE DELLA VERSIONE 1.2
+   Nuove funzionalità:
+   - Firma Massiva (PAdES, CAdES e XAdES) con pulsante dedicato e selezione
+     della cartella di destinazione (stessa cartella di origine oppure
+     cartella a scelta tramite pulsante "Sfoglia...") e barra di avanzamento.
+   - Apposizione opzionale del sigillo grafico PAdES su singola pagina o
+     intervalli di pagine personalizzati (es. "1" o "3, 5-8, 10") con controllo
+     preventivo di validità rispetto al numero complessivo di pagine del
+     documento.
+   - Verifica Multi-File selettiva per formato (.pdf, .p7m, .xml) con finestra
+     di anteprima unificata dotata di menu a tendina per ispezionare
+     singolarmente ciascun documento verificato.
+   - Esportazione massiva in PDF dei Report di Verifica per tutti i documenti
+     elaborati, con scelta della cartella di salvataggio.
+   - Decodifica ricorsiva ed estrazione massiva dei file originali incorporati
+     nelle buste CAdES (.p7m), incluse buste plurifirmate annidate "a
+     matrioska" (.p7m.p7m), con scelta della cartella di destinazione.
+
+   Migliorie:
+   - Ottimizzazione della struttura interna del campo firma PAdES su singola
+     pagina (unificazione tra campo firma padre e widget grafico) per
+     eliminare falsi avvisi di annotazioni su Adobe Reader e verificatori.
+   - Conservazione garantita della conformità PDF/A (PDF/A-1, PDF/A-2,
+     PDF/A-3) durante la firma PAdES anche in presenza di documenti con
+     allegati incorporati o risorse font di terze parti non incorporate.
+   - Aggiornamento dei testi informativi nelle schede PAdES, CAdES e XAdES
+     e perfezionamento della leggibilità dei riquadri elenco e delle finestre
+     di riepilogo delle operazioni massive.
+
+6. STORICO VERSIONI — NOVITÀ E MIGLIORIE DELLA VERSIONE 1.1
    Nuove funzionalità:
    - Firma digitale CAdES-B-LTV / LTA (.p7m) per qualsiasi tipologia di file e
      co-firme parallele su buste .p7m già firmate (fallback a CAdES-B-B offline).

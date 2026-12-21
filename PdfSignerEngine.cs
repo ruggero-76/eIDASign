@@ -29,11 +29,25 @@ namespace eIDASign
 {
     public static class PdfSignerEngine
     {
+        private class NonPdfASigner : PdfSigner
+        {
+            public NonPdfASigner(PdfReader reader, Stream outputStream, StampingProperties properties)
+                : base(reader, outputStream, properties)
+            {
+            }
+
+            protected override PdfDocument InitDocument(PdfReader reader, PdfWriter writer, StampingProperties properties)
+            {
+                return new PdfDocument(reader, writer, properties);
+            }
+        }
+
         public static void FirmaPAdES(
             string srcPdf, string destPdf, X509Certificate2 cert,
             string nomeFirmatario, string enteCertificatore, string serialeCert,
             string dataOraStr, string idFirma, string sha256PreFirma, DateTime signDate,
-            string tsaUrl = null, string tsaUser = null, string tsaPass = null)
+            string tsaUrl = null, string tsaUser = null, string tsaPass = null,
+            List<int> pagineSelezionate = null)
         {
             BcX509.X509Certificate bcCert = DotNetUtilities.FromX509Certificate(cert);
             BcX509.X509Certificate[] chain = new BcX509.X509Certificate[] { bcCert };
@@ -85,7 +99,7 @@ namespace eIDASign
                         pdfBytes, destPdf, cert, bcCert, chain,
                         nomeFirmatario, enteCertificatore, serialeCert,
                         dataOraStr, idFirma, sha256PreFirma, signDate,
-                        tsaUrl, tsaUser, tsaPass);
+                        tsaUrl, tsaUser, tsaPass, pagineSelezionate);
                     return;
                 }
 
@@ -96,11 +110,14 @@ namespace eIDASign
                     if (!needsXrefFix)
                         stampProps.UseAppendMode();
 
-                    PdfSigner signer = new PdfSigner(reader, os, stampProps);
+                    PdfSigner signer = new NonPdfASigner(reader, os, stampProps);
                     signer.SetSignDate(signDate);
 
                     PdfDocument pdfDoc = signer.GetDocument();
                     int numPages = pdfDoc.GetNumberOfPages();
+
+                    List<int> pagineTarget = CostruisciPagineTarget(pagineSelezionate, numPages);
+                    int paginaPadre = pagineTarget[0];
 
                     float minDocW = float.MaxValue, minDocH = float.MaxValue;
                     for (int p = 1; p <= numPages; p++)
@@ -114,17 +131,18 @@ namespace eIDASign
                     int progFirma = su.GetSignatureNames().Count + 1;
                     string fieldName = "Signature" + progFirma;
 
-                    pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.1");
+                    pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
 
                     float lunghezzaDinamicaPt = SigilloGrafico.CalcolaLunghezzaBoxPt(nomeFirmatario, enteCertificatore, dataOraStr);
-                    PosizioneSigillo[] posPagine = new PosizioneSigillo[numPages + 1];
+                    Dictionary<int, PosizioneSigillo> posPagine = new Dictionary<int, PosizioneSigillo>();
                     bool forzaInvisibile = false;
-                    for (int p = 1; p <= numPages; p++)
+                    foreach (int p in pagineTarget)
                     {
-                        posPagine[p] = SigilloGrafico.CalcolaPosizioneFirma(pdfDoc.GetPage(p), lunghezzaDinamicaPt, minDocW, minDocH);
-                        if (posPagine[p].Invisibile) forzaInvisibile = true;
+                        PosizioneSigillo pos = SigilloGrafico.CalcolaPosizioneFirma(pdfDoc.GetPage(p), lunghezzaDinamicaPt, minDocW, minDocH);
+                        posPagine[p] = pos;
+                        if (pos.Invisibile) forzaInvisibile = true;
                     }
-                    PosizioneSigillo posPagina1 = posPagine[1];
+                    PosizioneSigillo posPaginaPadre = posPagine[paginaPadre];
 
                     if (forzaInvisibile)
                     {
@@ -134,7 +152,24 @@ namespace eIDASign
                         appearance.SetLocation("");
                         appearance.SetContact(nomeFirmatario);
                         appearance.SetPageRect(new Rectangle(0, 0, 0, 0));
-                        appearance.SetPageNumber(1);
+                        appearance.SetPageNumber(paginaPadre);
+                    }
+                    else if (pagineTarget.Count == 1)
+                    {
+                        signer.SetFieldName(fieldName);
+                        PdfSignatureAppearance appearance = signer.GetSignatureAppearance();
+                        appearance.SetReason("Firma Digitale eIDAS");
+                        appearance.SetLocation("");
+                        appearance.SetContact(nomeFirmatario);
+                        appearance.SetPageRect(posPaginaPadre.Rettangolo);
+                        appearance.SetPageNumber(paginaPadre);
+
+                        PdfFormXObject layer2 = appearance.GetLayer2();
+                        SigilloGrafico.DisegnaSigillo(
+                            pdfDoc, layer2, posPaginaPadre.Rettangolo.GetWidth(), posPaginaPadre.Rettangolo.GetHeight(),
+                            posPaginaPadre.Ruotato,
+                            nomeFirmatario, enteCertificatore, serialeCert, dataOraStr, idFirma, sha256PreFirma
+                        );
                     }
                     else
                     {
@@ -143,7 +178,7 @@ namespace eIDASign
                         sigField.SetFieldName(fieldName);
                         sigField.MakeIndirect(pdfDoc);
 
-                        for (int p = 1; p <= numPages; p++)
+                        foreach (int p in pagineTarget)
                         {
                             PdfPage page = pdfDoc.GetPage(p);
                             PdfWidgetAnnotation widget = new PdfWidgetAnnotation(posPagine[p].Rettangolo);
@@ -159,11 +194,13 @@ namespace eIDASign
                         appearance.SetReason("Firma Digitale eIDAS");
                         appearance.SetLocation("");
                         appearance.SetContact(nomeFirmatario);
+                        appearance.SetPageRect(posPaginaPadre.Rettangolo);
+                        appearance.SetPageNumber(paginaPadre);
 
                         PdfFormXObject layer2 = appearance.GetLayer2();
                         SigilloGrafico.DisegnaSigillo(
-                            pdfDoc, layer2, posPagina1.Rettangolo.GetWidth(), posPagina1.Rettangolo.GetHeight(),
-                            posPagina1.Ruotato,
+                            pdfDoc, layer2, posPaginaPadre.Rettangolo.GetWidth(), posPaginaPadre.Rettangolo.GetHeight(),
+                            posPaginaPadre.Ruotato,
                             nomeFirmatario, enteCertificatore, serialeCert, dataOraStr, idFirma, sha256PreFirma
                         );
 
@@ -191,12 +228,35 @@ namespace eIDASign
                 throw;
             }
         }
+
+        private static List<int> CostruisciPagineTarget(List<int> pagineSelezionate, int numPages)
+        {
+            List<int> pagineTarget = new List<int>();
+            if (pagineSelezionate != null && pagineSelezionate.Count > 0)
+            {
+                SortedSet<int> uniche = new SortedSet<int>();
+                foreach (int p in pagineSelezionate)
+                {
+                    if (p >= 1 && p <= numPages)
+                        uniche.Add(p);
+                }
+                pagineTarget.AddRange(uniche);
+            }
+            if (pagineTarget.Count == 0)
+            {
+                for (int p = 1; p <= numPages; p++)
+                    pagineTarget.Add(p);
+            }
+            return pagineTarget;
+        }
+
         private static void FirmaPAdESIncrementalBridge(
             byte[] origBytes, string destPdf, X509Certificate2 cert,
             BcX509.X509Certificate bcCert, BcX509.X509Certificate[] chain,
             string nomeFirmatario, string enteCertificatore, string serialeCert,
             string dataOraStr, string idFirma, string sha256PreFirma, DateTime signDate,
-            string tsaUrl, string tsaUser, string tsaPass)
+            string tsaUrl, string tsaUser, string tsaPass,
+            List<int> pagineSelezionate = null)
         {
             int origMaxObj = 0;
             long prevStartXref = 0;
@@ -215,15 +275,18 @@ namespace eIDASign
             using (PdfReader r1 = new PdfReader(new MemoryStream(origBytes)))
             using (MemoryStream ms = new MemoryStream())
             {
-                PdfSigner signer = new PdfSigner(r1, ms, new StampingProperties());
+                PdfSigner signer = new NonPdfASigner(r1, ms, new StampingProperties());
                 signer.SetSignDate(signDate);
 
                 PdfDocument pdfDoc = signer.GetDocument();
                 int numPages = pdfDoc.GetNumberOfPages();
+                List<int> pagineTarget = CostruisciPagineTarget(pagineSelezionate, numPages);
+                int paginaPadre = pagineTarget[0];
+
                 rootObjNum = pdfDoc.GetCatalog().GetPdfObject().GetIndirectReference().GetObjNumber();
                 updatedObjNums.Add(rootObjNum);
 
-                for (int p = 1; p <= numPages; p++)
+                foreach (int p in pagineTarget)
                     updatedObjNums.Add(pdfDoc.GetPage(p).GetPdfObject().GetIndirectReference().GetObjNumber());
 
                 float minDocW = float.MaxValue, minDocH = float.MaxValue;
@@ -238,17 +301,18 @@ namespace eIDASign
                 int progFirma = su.GetSignatureNames().Count + 1;
                 string fieldName = "Signature" + progFirma;
 
-                pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.1");
+                pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
 
                 float lunghezzaDinamicaPt = SigilloGrafico.CalcolaLunghezzaBoxPt(nomeFirmatario, enteCertificatore, dataOraStr);
-                PosizioneSigillo[] posPagine = new PosizioneSigillo[numPages + 1];
+                Dictionary<int, PosizioneSigillo> posPagine = new Dictionary<int, PosizioneSigillo>();
                 bool forzaInvisibile = false;
-                for (int p = 1; p <= numPages; p++)
+                foreach (int p in pagineTarget)
                 {
-                    posPagine[p] = SigilloGrafico.CalcolaPosizioneFirma(pdfDoc.GetPage(p), lunghezzaDinamicaPt, minDocW, minDocH);
-                    if (posPagine[p].Invisibile) forzaInvisibile = true;
+                    PosizioneSigillo pos = SigilloGrafico.CalcolaPosizioneFirma(pdfDoc.GetPage(p), lunghezzaDinamicaPt, minDocW, minDocH);
+                    posPagine[p] = pos;
+                    if (pos.Invisibile) forzaInvisibile = true;
                 }
-                PosizioneSigillo posPagina1 = posPagine[1];
+                PosizioneSigillo posPaginaPadre = posPagine[paginaPadre];
 
                 PdfAcroForm acroForm = PdfAcroForm.GetAcroForm(pdfDoc, true);
                 if (acroForm.GetPdfObject().GetIndirectReference() != null)
@@ -262,7 +326,24 @@ namespace eIDASign
                     appearance.SetLocation("");
                     appearance.SetContact(nomeFirmatario);
                     appearance.SetPageRect(new Rectangle(0, 0, 0, 0));
-                    appearance.SetPageNumber(1);
+                    appearance.SetPageNumber(paginaPadre);
+                }
+                else if (pagineTarget.Count == 1)
+                {
+                    signer.SetFieldName(fieldName);
+                    PdfSignatureAppearance appearance = signer.GetSignatureAppearance();
+                    appearance.SetReason("Firma Digitale eIDAS");
+                    appearance.SetLocation("");
+                    appearance.SetContact(nomeFirmatario);
+                    appearance.SetPageRect(posPaginaPadre.Rettangolo);
+                    appearance.SetPageNumber(paginaPadre);
+
+                    PdfFormXObject layer2 = appearance.GetLayer2();
+                    SigilloGrafico.DisegnaSigillo(
+                        pdfDoc, layer2, posPaginaPadre.Rettangolo.GetWidth(), posPaginaPadre.Rettangolo.GetHeight(),
+                        posPaginaPadre.Ruotato,
+                        nomeFirmatario, enteCertificatore, serialeCert, dataOraStr, idFirma, sha256PreFirma
+                    );
                 }
                 else
                 {
@@ -270,7 +351,7 @@ namespace eIDASign
                     sigField.SetFieldName(fieldName);
                     sigField.MakeIndirect(pdfDoc);
 
-                    for (int p = 1; p <= numPages; p++)
+                    foreach (int p in pagineTarget)
                     {
                         PdfPage page = pdfDoc.GetPage(p);
                         PdfWidgetAnnotation widget = new PdfWidgetAnnotation(posPagine[p].Rettangolo);
@@ -286,11 +367,13 @@ namespace eIDASign
                     appearance.SetReason("Firma Digitale eIDAS");
                     appearance.SetLocation("");
                     appearance.SetContact(nomeFirmatario);
+                    appearance.SetPageRect(posPaginaPadre.Rettangolo);
+                    appearance.SetPageNumber(paginaPadre);
 
                     PdfFormXObject layer2 = appearance.GetLayer2();
                     SigilloGrafico.DisegnaSigillo(
-                        pdfDoc, layer2, posPagina1.Rettangolo.GetWidth(), posPagina1.Rettangolo.GetHeight(),
-                        posPagina1.Ruotato,
+                        pdfDoc, layer2, posPaginaPadre.Rettangolo.GetWidth(), posPaginaPadre.Rettangolo.GetHeight(),
+                        posPaginaPadre.Ruotato,
                         nomeFirmatario, enteCertificatore, serialeCert, dataOraStr, idFirma, sha256PreFirma
                     );
 
@@ -353,6 +436,7 @@ namespace eIDASign
                         rawObjects[num] = objBytes;
                 }
             }
+
             const int sigHexCapacity = 32768;
             using (MemoryStream outMs = new MemoryStream())
             {
@@ -481,6 +565,7 @@ namespace eIDASign
                 File.WriteAllBytes(destPdf, finalBuf);
             }
         }
+
         private static byte[] ExtractRawObjectFromBuffer(byte[] buf, int objNum)
         {
             string latin = Encoding.GetEncoding("ISO-8859-1").GetString(buf);
@@ -613,6 +698,7 @@ namespace eIDASign
                 return _sig.Length;
             }
         }
+
         private static byte[] TryFixLastStartXref(byte[] pdfBytes)
         {
             try
@@ -687,7 +773,7 @@ namespace eIDASign
                     using (FileStream os = new FileStream(ltvPdf, FileMode.Create, FileAccess.Write))
                     using (PdfDocument pdfDoc = new PdfDocument(reader, new PdfWriter(os), new StampingProperties().UseAppendMode()))
                     {
-                        pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.1");
+                        pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
                         LtvVerification v = new LtvVerification(pdfDoc);
                         SignatureUtil sigUtil = new SignatureUtil(pdfDoc);
                         string lastSig = sigUtil.GetSignatureNames().Last();

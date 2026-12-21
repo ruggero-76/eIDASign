@@ -1,14 +1,44 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 
 namespace eIDASign
 {
+    public class RisultatoVerificaSingoloFile
+    {
+        public string FilePath { get; set; }
+        public DateTime DataVerifica { get; set; }
+        public bool HasDss { get; set; }
+        public List<InfoFirmaVerificata> Firme { get; set; }
+        public string ErroreLettura { get; set; }
+
+        public bool IsValido
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ErroreLettura)) return false;
+                if (Firme == null || Firme.Count == 0) return false;
+                for (int i = 0; i < Firme.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(Firme[i].EsitoStr) || !Firme[i].EsitoStr.StartsWith("VALIDA"))
+                        return false;
+                }
+                return true;
+            }
+        }
+    }
+
     public class AnteprimaVerificaForm : Form
     {
         public bool SalvaRichiesto { get; private set; }
+
+        private List<RisultatoVerificaSingoloFile> _risultati;
+        private int _indiceCorrente = 0;
+        private ComboBox _cmbFile;
+        private RichTextBox _rtb;
 
         private static readonly Color COL_VERDONE = Color.FromArgb(21, 101, 52);
         private static readonly Color COL_BLU_SCURO = Color.FromArgb(30, 58, 138);
@@ -16,9 +46,27 @@ namespace eIDASign
         private static readonly Color COL_TESTO_BASE = Color.FromArgb(51, 65, 85);
 
         public AnteprimaVerificaForm(string srcFile, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
+            : this(new List<RisultatoVerificaSingoloFile>
+            {
+                new RisultatoVerificaSingoloFile
+                {
+                    FilePath = srcFile,
+                    DataVerifica = dataVer,
+                    HasDss = hasDss,
+                    Firme = firme
+                }
+            })
         {
-            this.Text = "eIDASign - Esito Verifica Firme Digitali";
-            this.Size = new Size(640, 520);
+        }
+
+        public AnteprimaVerificaForm(List<RisultatoVerificaSingoloFile> risultati)
+        {
+            _risultati = risultati ?? new List<RisultatoVerificaSingoloFile>();
+            bool isMulti = _risultati.Count > 1;
+
+            this.Text = isMulti
+                ? "eIDASign - Esito Verifica Multi-File (" + _risultati.Count + " documenti)"
+                : "eIDASign - Esito Verifica Firme Digitali";
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -29,20 +77,293 @@ namespace eIDASign
             string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Ceralacca_e.ico");
             if (File.Exists(icoPath)) this.Icon = new Icon(icoPath);
 
-            this.Controls.Add(new Label { Text = "Riepilogo Verifica Firme Digitali (eIDAS / CAD)", Font = new Font("Segoe UI", 11.5f, FontStyle.Bold), ForeColor = Color.FromArgb(30, 41, 59), Location = new Point(20, 14), AutoSize = true });
+            int margine = 14;
+            int larghezzaInterna = 664;
+            int larghezzaContenuto = larghezzaInterna - (margine * 2);
+            int y = 12;
 
-            RichTextBox rtb = new RichTextBox { Location = new Point(20, 44), Size = new Size(584, 376), ReadOnly = true, BackColor = Color.FromArgb(248, 250, 252), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 9.2f) };
-            this.Controls.Add(rtb);
-            PopolaRiepilogo(rtb, srcFile, dataVer, hasDss, firme);
+            this.Controls.Add(new Label
+            {
+                Text = "Riepilogo Verifica Firme Digitali (eIDAS / CAD)",
+                Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(30, 41, 59),
+                Location = new Point(margine, y),
+                AutoSize = true
+            });
+            y += 28;
 
-            Button btnSalva = new Button { Text = "Salva Report PDF", Location = new Point(20, 432), Size = new Size(286, 38), BackColor = Color.FromArgb(2, 132, 199), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btnSalva.Click += (s, e) => { SalvaRichiesto = true; this.DialogResult = DialogResult.OK; this.Close(); };
+            if (isMulti)
+            {
+                int validi = 0;
+                for (int i = 0; i < _risultati.Count; i++)
+                    if (_risultati[i].IsValido) validi++;
+                int nonValidi = _risultati.Count - validi;
 
-            Button btnChiudi = new Button { Text = "Chiudi", Location = new Point(318, 432), Size = new Size(286, 38), BackColor = Color.FromArgb(241, 245, 249), ForeColor = Color.FromArgb(71, 85, 105), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.5f), Cursor = Cursors.Hand };
-            btnChiudi.Click += (s, e) => { SalvaRichiesto = false; this.DialogResult = DialogResult.Cancel; this.Close(); };
-            this.CancelButton = btnChiudi;
-            this.Controls.AddRange(new Control[] { btnSalva, btnChiudi });
+                Panel pnlRiepilogo = new Panel
+                {
+                    Location = new Point(margine, y),
+                    Size = new Size(larghezzaContenuto, 28),
+                    BackColor = (nonValidi == 0) ? Color.FromArgb(240, 253, 244) : Color.FromArgb(254, 242, 242)
+                };
+                Label lblRiep = new Label
+                {
+                    Text = "Verifica Multi-File: " + _risultati.Count + " documenti verificati — " + validi + " validi, " + nonValidi + " non validi",
+                    Location = new Point(10, 5),
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
+                    ForeColor = (nonValidi == 0) ? Color.FromArgb(22, 101, 52) : Color.FromArgb(185, 28, 28)
+                };
+                pnlRiepilogo.Controls.Add(lblRiep);
+                this.Controls.Add(pnlRiepilogo);
+                y += 34;
+
+                Label lblSel = new Label
+                {
+                    Text = "Documento visualizzato:",
+                    Location = new Point(margine, y + 4),
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(30, 41, 59)
+                };
+                _cmbFile = new ComboBox
+                {
+                    Location = new Point(margine + 152, y),
+                    Size = new Size(larghezzaContenuto - 152, 25),
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    Font = new Font("Segoe UI", 9f)
+                };
+                for (int i = 0; i < _risultati.Count; i++)
+                {
+                    RisultatoVerificaSingoloFile item = _risultati[i];
+                    _cmbFile.Items.Add((i + 1) + "/" + _risultati.Count + " — " + Path.GetFileName(item.FilePath));
+                }
+                _cmbFile.SelectedIndex = 0;
+                _cmbFile.SelectedIndexChanged += (s, e) =>
+                {
+                    if (_cmbFile.SelectedIndex >= 0 && _cmbFile.SelectedIndex < _risultati.Count)
+                    {
+                        _indiceCorrente = _cmbFile.SelectedIndex;
+                        MostraDocumento(_risultati[_indiceCorrente]);
+                    }
+                };
+                this.Controls.AddRange(new Control[] { lblSel, _cmbFile });
+                y += 32;
+            }
+
+            _rtb = new RichTextBox
+            {
+                Location = new Point(margine, y),
+                Size = new Size(larghezzaContenuto, isMulti ? 346 : 384),
+                ReadOnly = true,
+                BackColor = Color.FromArgb(248, 250, 252),
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.2f)
+            };
+            this.Controls.Add(_rtb);
+            y += _rtb.Height + 12;
+
+            if (_risultati.Count > 0)
+                MostraDocumento(_risultati[0]);
+
+            int hBtn = 36;
+            if (!isMulti)
+            {
+                int wSingolo = (larghezzaContenuto - 12) / 2;
+                Button btnSalva = new Button
+                {
+                    Text = "Salva Report PDF",
+                    Location = new Point(margine, y),
+                    Size = new Size(wSingolo, hBtn),
+                    BackColor = Color.FromArgb(2, 132, 199),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    Cursor = Cursors.Hand
+                };
+                btnSalva.FlatAppearance.BorderSize = 0;
+                btnSalva.Click += (s, e) =>
+                {
+                    SalvaRichiesto = true;
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
+                };
+
+                Button btnChiudi = new Button
+                {
+                    Text = "Chiudi",
+                    Location = new Point(margine + wSingolo + 12, y),
+                    Size = new Size(larghezzaContenuto - wSingolo - 12, hBtn),
+                    BackColor = Color.FromArgb(241, 245, 249),
+                    ForeColor = Color.FromArgb(71, 85, 105),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.5f),
+                    Cursor = Cursors.Hand
+                };
+                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+                btnChiudi.FlatAppearance.BorderSize = 1;
+                btnChiudi.Click += (s, e) =>
+                {
+                    SalvaRichiesto = false;
+                    this.DialogResult = DialogResult.Cancel;
+                    this.Close();
+                };
+                this.CancelButton = btnChiudi;
+                this.Controls.AddRange(new Control[] { btnSalva, btnChiudi });
+            }
+            else
+            {
+                int wReport = 248;
+                int wChiudi = 116;
+                int gap = 12;
+
+                Button btnSalvaSel = new Button
+                {
+                    Text = "Salva Report PDF Selezionato",
+                    Location = new Point(margine, y),
+                    Size = new Size(wReport, hBtn),
+                    BackColor = Color.FromArgb(2, 132, 199),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
+                    Cursor = Cursors.Hand
+                };
+                btnSalvaSel.FlatAppearance.BorderSize = 0;
+                btnSalvaSel.Click += (s, e) => SalvaReportSingoloSelezionato(_risultati[_indiceCorrente]);
+
+                Button btnSalvaTutti = new Button
+                {
+                    Text = "Salva Tutti i Report PDF...",
+                    Location = new Point(margine + wReport + gap, y),
+                    Size = new Size(wReport, hBtn),
+                    BackColor = Color.FromArgb(245, 184, 24),
+                    ForeColor = Color.FromArgb(92, 48, 4),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
+                    Cursor = Cursors.Hand
+                };
+                btnSalvaTutti.FlatAppearance.BorderColor = Color.FromArgb(217, 155, 14);
+                btnSalvaTutti.FlatAppearance.BorderSize = 1;
+                btnSalvaTutti.Click += (s, e) => SalvaTuttiIReport();
+
+                Button btnChiudi = new Button
+                {
+                    Text = "Chiudi",
+                    Location = new Point(margine + wReport + gap + wReport + gap, y),
+                    Size = new Size(wChiudi, hBtn),
+                    BackColor = Color.FromArgb(241, 245, 249),
+                    ForeColor = Color.FromArgb(71, 85, 105),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.1f),
+                    Cursor = Cursors.Hand
+                };
+                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+                btnChiudi.FlatAppearance.BorderSize = 1;
+                btnChiudi.Click += (s, e) =>
+                {
+                    SalvaRichiesto = false;
+                    this.DialogResult = DialogResult.Cancel;
+                    this.Close();
+                };
+                this.CancelButton = btnChiudi;
+                this.Controls.AddRange(new Control[] { btnSalvaSel, btnSalvaTutti, btnChiudi });
+            }
+
+            this.ClientSize = new Size(larghezzaInterna, y + hBtn + 14);
         }
+
+        private void MostraDocumento(RisultatoVerificaSingoloFile doc)
+        {
+            _rtb.Clear();
+            if (!string.IsNullOrEmpty(doc.ErroreLettura))
+            {
+                AggiungiTitolo(_rtb, "ERRORE DURANTE L'ANALISI DEL FILE\n");
+                AggiungiCoppia(_rtb, "Nome File: ", Path.GetFileName(doc.FilePath));
+                AggiungiCoppia(_rtb, "Dettaglio Errore: ", doc.ErroreLettura, COL_GRANATA, true);
+                _rtb.SelectionStart = 0;
+                return;
+            }
+            if (doc.Firme == null || doc.Firme.Count == 0)
+            {
+                AggiungiTitolo(_rtb, "NESSUNA FIRMA RILEVATA\n");
+                AggiungiCoppia(_rtb, "Nome File: ", Path.GetFileName(doc.FilePath));
+                AggiungiCoppia(_rtb, "Esito: ", "Il documento non contiene firme digitali valide.", COL_GRANATA, true);
+                _rtb.SelectionStart = 0;
+                return;
+            }
+            PopolaRiepilogo(_rtb, doc.FilePath, doc.DataVerifica, doc.HasDss, doc.Firme);
+        }
+
+        private void SalvaReportSingoloSelezionato(RisultatoVerificaSingoloFile doc)
+        {
+            if (doc == null || !string.IsNullOrEmpty(doc.ErroreLettura) || doc.Firme == null || doc.Firme.Count == 0)
+            {
+                MessageBox.Show("Il documento selezionato non contiene firme verificabili per generare il Report PDF.",
+                    "eIDASign - Report Non Disponibile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                string dir = Path.GetDirectoryName(doc.FilePath);
+                string repPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(doc.FilePath) + "_report.pdf");
+                ReportPdfBuilder.CreaReport(doc.FilePath, repPath, doc.DataVerifica, doc.HasDss, doc.Firme);
+                if (MessageBox.Show("Report PDF salvato in:\n" + repPath + "\n\nVuoi aprire subito il Report PDF?",
+                    "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + repPath + "\"") { UseShellExecute = false });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Errore durante il salvataggio del Report PDF:\n\n" + ex.Message,
+                    "eIDASign", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void SalvaTuttiIReport()
+        {
+            List<RisultatoVerificaSingoloFile> esportabili = new List<RisultatoVerificaSingoloFile>();
+            for (int i = 0; i < _risultati.Count; i++)
+            {
+                if (string.IsNullOrEmpty(_risultati[i].ErroreLettura) && _risultati[i].Firme != null && _risultati[i].Firme.Count > 0)
+                    esportabili.Add(_risultati[i]);
+            }
+
+            if (esportabili.Count == 0)
+            {
+                MessageBox.Show("Nessuno dei documenti verificati contiene firme leggibili per generare il Report PDF.",
+                    "eIDASign - Nessun Report Esportabile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using (BatchDestinationDialog destDlg = new BatchDestinationDialog(esportabili.Count, "Report PDF di Verifica", true))
+            {
+                if (destDlg.ShowDialog(this) != DialogResult.OK) return;
+
+                bool usaCartellaDiversa = destDlg.UsaCartellaDiversa;
+                string cartellaDest = destDlg.CartellaDestinazione;
+
+                string[] elencoPercorsi = new string[esportabili.Count];
+                for (int i = 0; i < esportabili.Count; i++)
+                    elencoPercorsi[i] = esportabili[i].FilePath;
+
+                using (BatchProgressForm batchForm = new BatchProgressForm(
+                    "eIDASign - Generazione Massiva Report PDF",
+                    elencoPercorsi,
+                    (fileInput, numCorrente, tot) =>
+                    {
+                        RisultatoVerificaSingoloFile doc = esportabili[numCorrente - 1];
+                        string dirOut = usaCartellaDiversa ? cartellaDest : Path.GetDirectoryName(doc.FilePath);
+                        string repPath = Path.Combine(dirOut, Path.GetFileNameWithoutExtension(doc.FilePath) + "_report.pdf");
+                        ReportPdfBuilder.CreaReport(doc.FilePath, repPath, doc.DataVerifica, doc.HasDss, doc.Firme);
+                        return repPath;
+                    },
+                    true))
+                {
+                    batchForm.ShowDialog(this);
+                }
+            }
+        }
+
         private void PopolaRiepilogo(RichTextBox rtb, string srcFile, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
         {
             string prof = TsaVerifierHelper.CostruisciDescrizioneProfilo(srcFile, hasDss, firme);
