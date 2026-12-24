@@ -24,7 +24,7 @@ Progettato e sviluppato da **Ruggero Del Vecchio** con la collaborazione di **Go
   * **CAdES-B-LTV / LTA (`.p7m`):** firma e imbusta singolarmente o massivamente qualsiasi tipologia di file (`.pdf`, `.doc/.docx`, `.dwg/.dxf`, `.odt`, `.zip`, immagini, ecc.) e supporta co-firme parallele su buste `.p7m` già firmate.
   * **XAdES-B-LTV / LTA (`.xml`):** firma singola o massiva XML-DSig / XAdES *Enveloped* (anche multi-firma) per Fatture Elettroniche e atti amministrativi.
 * **Compatibilità Hardware Completa:** Funziona con Smart Card, Token USB, Carta Nazionale dei Servizi (CNS / TS-CNS), Carta d'Identità Elettronica (CIE) e dispositivi di firma Aruba, InfoCert, Namirial, Poste, Intesi Group, ecc.
-* **Validazione a Lungo Termine (LTV) e Marca Temporale RFC 3161:** Incorpora automaticamente le risposte OCSP / CRL e supporta qualsiasi server TSA RFC 3161 (con memorizzazione degli ultimi 3 server utilizzati e fallback intelligente ai profili `-B-LTV`, `-B-T` e `-B-B` in assenza di connessione).
+* **Validazione a Lungo Termine (LTV) e Marca Temporale RFC 3161 (LTA):** Incorpora automaticamente le risposte OCSP / CRL e supporta qualsiasi server TSA RFC 3161 (con memorizzazione degli ultimi 3 server utilizzati e fallback intelligente al profilo `-B-B` in assenza di connessione).
 * **Verifica eIDAS / CAD Selettiva Multi-File, Estrazione Buste `.p7m` e Report PDF Massivi:** Verifica l'integrità crittografica, la catena delle Certification Authority (CA), la qualifica FEQ / FEA, la scadenza e la marca temporale di uno o più file `.pdf`, buste `.p7m` (con decodifica ricorsiva ed estrazione singola o massiva del documento originale anche da buste plurifirmate annidate *"a matrioska"*) e file `.xml`, generando uno o più **Report di Verifica PDF a codice cromatico ad alto contrasto** (verdone scuro, blu scuro, rosso granata) leggibili sia a schermo sia su stampa in bianco e nero.
 * **Leggero e Compatibile:** Funziona nativamente su **Windows 7 SP1, Windows 8/8.1, Windows 10 e Windows 11** (richiede solo .NET Framework 4.7.2+).
 
@@ -48,7 +48,7 @@ Progettato e sviluppato da **Ruggero Del Vecchio** con la collaborazione di **Go
 
 ## Storico Versioni — Novità della versione 1.1
 
-* **Nuovi formati di firma:** aggiunta la firma digitale **CAdES-B-LTV / LTA (`.p7m`)** per qualsiasi tipologia di file e la firma **XAdES-B-LTV / LTA (`.xml`)** (incluse co-firme parallele su documenti già firmati), con fallback automatico ai profili `-B-B` offline.
+* **Nuovi formati di firma:** aggiunta la firma digitale **CAdES-B-LTV / LTA (`.p7m`)** per qualsiasi tipologia di file e la firma **XAdES-B-LTV / LTA (`.xml`)** (incluse co-firme parallele su documenti già firmati), con fallback automatico al profilo `-B-B` offline.
 * **Interfaccia a schede dedicate (`PAdES`, `CAdES`, `XAdES`):** finestra principale con guida rapida integrata, riquadri informativi contestuali e verifica selettiva per formato.
 * **Interoperabilità europea e controfirme PAdES incrementali:** conformità agli standard **ETSI / eIDAS / AgID** per piena validazione e controfirme incrementali compatibili con i principali verificatori nazionali ed europei.
 * **Verifica avanzata, Report cromatico e cronologia TSA:** verifica dell'impronta delle marche temporali XAdES, codice cromatico ad alto contrasto nell'anteprima e nel Report PDF, e memorizzazione degli ultimi 3 server TSA in `%AppData%\eIDASign`.
