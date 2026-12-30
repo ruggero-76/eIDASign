@@ -2,7 +2,7 @@
 
 **eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Elettronica Qualificata (FEQ)** e la **Firma Elettronica Avanzata (FEA)** — in modalità **singola o massiva** — nei tre formati standard europei **PAdES-B-LTV / LTA (`.pdf`)**, **CAdES-B-LTV / LTA (`.p7m`)** e **XAdES-B-LTV / LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** (singola o multi-file, anche retroattiva alla data/ora selezionata) con **controllo incrociato nell'Elenco di Fiducia Europeo (EUTL / TL-IT e 31 Paesi UE/SEE)** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)**, lo standard tecnico **ETSI EN 319 102-1** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
 
-> **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.3.exe`, versione Portabile `.zip` o Guida Utente `.pdf`):**  
+> **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.3.exe` e versione Portabile `.zip`):**  
 > 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com/ruggero-76/eIDASign/releases)**
 
 > ⚠️ **Nota importante sull'installazione in Windows (SmartScreen / Antivirus)**  
