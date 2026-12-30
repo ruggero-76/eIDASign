@@ -61,6 +61,7 @@ namespace eIDASign
                 catch { }
             }
         }
+
         private static bool VerificaImprontaTsaXades(XmlElement sigEl, XmlElement sigTsEl, TimeStampToken tst)
         {
             try
@@ -138,8 +139,15 @@ namespace eIDASign
             if (tsaCert != null)
             {
                 X509Certificate2 tc2 = new X509Certificate2(tsaCert.GetEncoded());
-                bool isQts = TsaVerifierHelper.IsTsaQualificata(tst, tsaCert, tc2);
-                string qual = isQts ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)";
+                bool isQtsFallback = TsaVerifierHelper.IsTsaQualificataFallback(tst, tsaCert, tc2);
+                EutlVerificationOutcome eutlTsa = EutlManager.VerificaCertificatoTsa(tc2, tsaCert, isQtsFallback);
+                info.EutlTsaVerificaStr = eutlTsa.TestoRigaReport;
+                info.EutlTsaColore = eutlTsa.ColoreCategoria;
+
+                bool isQts = eutlTsa.IsQualificato && !eutlTsa.IsRevocatoInEutl;
+                string qual = eutlTsa.IsRevocatoInEutl
+                    ? "Marca Temporale NON VALIDA (Servizio TSA revocato nella EUTL)"
+                    : (isQts ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)");
                 Match mOrg = Regex.Match(tc2.Subject, @"(?:^|,\s*)O\s*=\s*(""[^""]+""|[^,]+)");
                 string orgVal = mOrg.Success ? mOrg.Groups.Cast<Group>().Skip(1).First().Value.Trim().Trim('"') : null;
                 string enteBase = !string.IsNullOrEmpty(orgVal) ? orgVal : CertHelper.EstraiEnteCertificatore(tc2);
@@ -154,6 +162,7 @@ namespace eIDASign
             {
                 info.EnteTsa = "Autorità TSA RFC 3161"; info.CertificatoTsa = "Certificato incluso nel token RFC 3161"; info.StatoTsa = "Verificato nel token RFC 3161";
                 info.CatenaCaTsa = "Catena inclusa nel token RFC 3161"; info.UrlCaTsa = "Dati inclusi nel token RFC 3161";
+                info.EutlTsaVerificaStr = "Dati inclusi nel token RFC 3161"; info.EutlTsaColore = "BASE";
                 info.MarcaTemporaleStr = dtTsa.ToString("dd.MM.yyyy HH:mm:ss") + " — Marca Temporale RFC 3161 verificata";
             }
         }

@@ -13,9 +13,14 @@ namespace eIDASign
 {
     public static class TsaVerifierHelper
     {
-        public static string EstraiInfoMarcaTemporale(PdfPKCS7 pk, DateTime dataVer, out bool hasTsa, out string enteTsa, out string certTsa, out string statoTsa, out string catenaCaTsa, out string urlCaTsa)
+        public static string EstraiInfoMarcaTemporale(
+            PdfPKCS7 pk, DateTime dataVer,
+            out bool hasTsa, out string enteTsa, out string certTsa,
+            out string statoTsa, out string catenaCaTsa, out string urlCaTsa,
+            out string eutlTsaStr, out string eutlTsaCol)
         {
             hasTsa = false; enteTsa = ""; certTsa = ""; statoTsa = ""; catenaCaTsa = ""; urlCaTsa = "";
+            eutlTsaStr = ""; eutlTsaCol = "BASE";
             try
             {
                 TimeStampToken tst = pk.GetTimeStampToken();
@@ -27,8 +32,15 @@ namespace eIDASign
                 if (tsaCert != null)
                 {
                     X509Certificate2 tc2 = new X509Certificate2(tsaCert.GetEncoded());
-                    bool isQts = IsTsaQualificata(tst, tsaCert, tc2);
-                    string qual = isQts ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)";
+                    bool isQtsFallback = IsTsaQualificataFallback(tst, tsaCert, tc2);
+                    EutlVerificationOutcome eutlTsa = EutlManager.VerificaCertificatoTsa(tc2, tsaCert, isQtsFallback);
+                    eutlTsaStr = eutlTsa.TestoRigaReport;
+                    eutlTsaCol = eutlTsa.ColoreCategoria;
+
+                    bool isQts = eutlTsa.IsQualificato && !eutlTsa.IsRevocatoInEutl;
+                    string qual = eutlTsa.IsRevocatoInEutl
+                        ? "Marca Temporale NON VALIDA (Servizio TSA revocato nella EUTL)"
+                        : (isQts ? "Marca Temporale Qualificata (Art. 41-42 Reg. UE 910/2014 eIDAS)" : "Marca Temporale Elettronica (RFC 3161)");
                     string certCn = tc2.GetNameInfo(X509NameType.SimpleName, false);
                     string enteBase = EstraiOrganizzazione(tc2.Subject) ?? CertHelper.EstraiEnteCertificatore(tc2);
                     enteTsa = FormattaEnteConVatIt(tc2, false, enteBase, tsaCert);
@@ -39,6 +51,7 @@ namespace eIDASign
                     return dtTsa.ToString("dd.MM.yyyy HH:mm:ss") + " — " + qual;
                 }
                 enteTsa = "Autorità TSA RFC 3161"; certTsa = "Certificato incluso nel token RFC 3161"; statoTsa = "Verificato nel token RFC 3161"; catenaCaTsa = "Catena inclusa nel token RFC 3161"; urlCaTsa = "Dati inclusi nel token RFC 3161";
+                eutlTsaStr = "Dati inclusi nel token RFC 3161"; eutlTsaCol = "BASE";
                 return dtTsa.ToString("dd.MM.yyyy HH:mm:ss") + " — Marca Temporale RFC 3161 verificata";
             }
             catch { return "Non presente"; }
@@ -46,7 +59,14 @@ namespace eIDASign
 
         public static bool IsTsaQualificata(TimeStampToken tst, BcX509.X509Certificate tsaCert, X509Certificate2 tc2)
         {
-            if (VerificaEngine.IsFeq(tsaCert)) return true;
+            bool fb = IsTsaQualificataFallback(tst, tsaCert, tc2);
+            EutlVerificationOutcome res = EutlManager.VerificaCertificatoTsa(tc2, tsaCert, fb);
+            return res.IsQualificato && !res.IsRevocatoInEutl;
+        }
+
+        public static bool IsTsaQualificataFallback(TimeStampToken tst, BcX509.X509Certificate tsaCert, X509Certificate2 tc2)
+        {
+            if (EutlManager.HasQcStatementQualifier(tsaCert)) return true;
 
             string policyOid = "";
             try { policyOid = tst.TimeStampInfo.Policy ?? ""; } catch { }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -40,6 +40,29 @@ namespace eIDASign
             {
                 return new PdfDocument(reader, writer, properties);
             }
+        }
+
+        private static PdfDictionary CreaPropBuildApp()
+        {
+            PdfDictionary appDict = new PdfDictionary();
+            appDict.Put(PdfName.Name, new PdfName(Program.NomeEVersioneApp));
+            PdfDictionary propBuild = new PdfDictionary();
+            propBuild.Put(PdfName.App, appDict);
+            return propBuild;
+        }
+
+        private static void ImpostaPropBuildSuFirma(PdfDocument pdfDoc, string fieldName)
+        {
+            try
+            {
+                SignatureUtil su = new SignatureUtil(pdfDoc);
+                PdfSignature sig = su.GetSignature(fieldName);
+                if (sig != null)
+                {
+                    sig.GetPdfObject().Put(PdfName.Prop_Build, CreaPropBuildApp());
+                }
+            }
+            catch { }
         }
 
         public static void FirmaPAdES(
@@ -112,6 +135,7 @@ namespace eIDASign
 
                     PdfSigner signer = new NonPdfASigner(reader, os, stampProps);
                     signer.SetSignDate(signDate);
+                    signer.GetSignatureAppearance().SetSignatureCreator(Program.NomeEVersioneApp);
 
                     PdfDocument pdfDoc = signer.GetDocument();
                     int numPages = pdfDoc.GetNumberOfPages();
@@ -131,7 +155,7 @@ namespace eIDASign
                     int progFirma = su.GetSignatureNames().Count + 1;
                     string fieldName = "Signature" + progFirma;
 
-                    pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
+                    pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", Program.NomeEVersioneApp);
 
                     float lunghezzaDinamicaPt = SigilloGrafico.CalcolaLunghezzaBoxPt(nomeFirmatario, enteCertificatore, dataOraStr);
                     Dictionary<int, PosizioneSigillo> posPagine = new Dictionary<int, PosizioneSigillo>();
@@ -277,6 +301,7 @@ namespace eIDASign
             {
                 PdfSigner signer = new NonPdfASigner(r1, ms, new StampingProperties());
                 signer.SetSignDate(signDate);
+                signer.GetSignatureAppearance().SetSignatureCreator(Program.NomeEVersioneApp);
 
                 PdfDocument pdfDoc = signer.GetDocument();
                 int numPages = pdfDoc.GetNumberOfPages();
@@ -301,7 +326,7 @@ namespace eIDASign
                 int progFirma = su.GetSignatureNames().Count + 1;
                 string fieldName = "Signature" + progFirma;
 
-                pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
+                pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", Program.NomeEVersioneApp);
 
                 float lunghezzaDinamicaPt = SigilloGrafico.CalcolaLunghezzaBoxPt(nomeFirmatario, enteCertificatore, dataOraStr);
                 Dictionary<int, PosizioneSigillo> posPagine = new Dictionary<int, PosizioneSigillo>();
@@ -773,7 +798,7 @@ namespace eIDASign
                     using (FileStream os = new FileStream(ltvPdf, FileMode.Create, FileAccess.Write))
                     using (PdfDocument pdfDoc = new PdfDocument(reader, new PdfWriter(os), new StampingProperties().UseAppendMode()))
                     {
-                        pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", "eIDASign 1.2");
+                        pdfDoc.GetDocumentInfo().SetMoreInfo("Producer", Program.NomeEVersioneApp);
                         LtvVerification v = new LtvVerification(pdfDoc);
                         SignatureUtil sigUtil = new SignatureUtil(pdfDoc);
                         string lastSig = sigUtil.GetSignatureNames().Last();

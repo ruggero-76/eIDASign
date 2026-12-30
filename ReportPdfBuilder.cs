@@ -25,7 +25,9 @@ namespace eIDASign
 
         private static readonly DeviceRgb COL_VERDONE = new DeviceRgb(21, 101, 52);
         private static readonly DeviceRgb COL_BLU_SCURO = new DeviceRgb(30, 58, 138);
+        private static readonly DeviceRgb COL_AMBRA = new DeviceRgb(180, 83, 9);
         private static readonly DeviceRgb COL_GRANATA = new DeviceRgb(153, 27, 27);
+        private static readonly DeviceRgb COL_TESTO_BASE = new DeviceRgb(51, 65, 85);
 
         public static void CreaReport(string srcFile, string destRep, DateTime dataVer, bool hasDss, List<InfoFirmaVerificata> firme)
         {
@@ -55,11 +57,60 @@ namespace eIDASign
                 foreach (InfoFirmaVerificata f in firme)
                 {
                     bool isFeq = !string.IsNullOrEmpty(f.LivelloStr) && f.LivelloStr.Contains("FEQ");
-                    bool isValida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA");
-                    DeviceRgb colEsito = !isValida ? COL_GRANATA : (isFeq ? COL_VERDONE : COL_BLU_SCURO);
-                    DeviceRgb colLivello = isFeq ? COL_VERDONE : COL_BLU_SCURO;
+                    bool isValida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA") && !f.EutlRevocato;
+                    bool caNonCensita = !isFeq && (f.EutlNonCensita || f.EutlColore == "AMBRA");
+                    bool isNonCensita = isValida && caNonCensita;
 
-                    doc.Add(new Paragraph("Dettaglio Firma #" + i + " (" + f.NomeCampo + ")").SetFont(fBold).SetFontSize(11f).SetMarginTop(6).SetMarginBottom(4));
+                    DeviceRgb colEsito = !isValida ? COL_GRANATA : (isFeq ? COL_VERDONE : (isNonCensita ? COL_AMBRA : COL_BLU_SCURO));
+                    DeviceRgb colLivello = isFeq ? COL_VERDONE : (caNonCensita ? COL_AMBRA : COL_BLU_SCURO);
+
+                    string listaAcronimo = !string.IsNullOrEmpty(f.CodicePaeseCa) && f.CodicePaeseCa.Equals("IT", StringComparison.OrdinalIgnoreCase)
+                        ? "TL-IT"
+                        : (!string.IsNullOrEmpty(f.CodicePaeseCa) ? "TL-" + f.CodicePaeseCa.ToUpperInvariant() : "EUTL");
+
+                    string sintesiTesto = !isValida
+                        ? "FIRMA NON VALIDA"
+                        : (isFeq
+                            ? "FIRMA VALIDA (FEQ)"
+                            : (isNonCensita
+                                ? "FIRMA INTEGRA (FEA — CA non in " + listaAcronimo + ")"
+                                : "FIRMA VALIDA (FEA)"));
+
+                    string prefissoTitolo = "Dettaglio Firma #" + i + " (" + f.NomeCampo + ") — ";
+                    float wPrefisso = fBold.GetWidth(prefissoTitolo, 11f);
+                    float wIcona = isValida ? 15.5f : 19.0f;
+                    float wSintesi = fBold.GetWidth(sintesiTesto, 11f) + 6f;
+
+                    Table tHeaderFirma = new Table(new float[] { wPrefisso, wIcona, wSintesi })
+                        .SetMarginTop(6)
+                        .SetMarginBottom(4);
+
+                    Cell cPref = new Cell()
+                        .Add(new Paragraph(prefissoTitolo).SetFont(fBold).SetFontSize(11f).SetFontColor(ColorConstants.BLACK).SetMargin(0))
+                        .SetBorder(Border.NO_BORDER)
+                        .SetPadding(0)
+                        .SetVerticalAlignment(VerticalAlignment.BOTTOM);
+
+                    PdfFormXObject lockIcon = CreaBadgeLucchetto(repDoc, isValida, isFeq, isNonCensita, colEsito);
+                    Image imgLock = new Image(lockIcon);
+                    Cell cIcon = new Cell()
+                        .Add(imgLock)
+                        .SetBorder(Border.NO_BORDER)
+                        .SetPadding(0)
+                        .SetPaddingBottom(3.8f)
+                        .SetVerticalAlignment(VerticalAlignment.BOTTOM);
+
+                    Cell cSint = new Cell()
+                        .Add(new Paragraph(sintesiTesto).SetFont(fBold).SetFontSize(11f).SetFontColor(colEsito).SetMargin(0))
+                        .SetBorder(Border.NO_BORDER)
+                        .SetPadding(0)
+                        .SetVerticalAlignment(VerticalAlignment.BOTTOM);
+
+                    tHeaderFirma.AddCell(cPref);
+                    tHeaderFirma.AddCell(cIcon);
+                    tHeaderFirma.AddCell(cSint);
+                    doc.Add(tHeaderFirma);
+
                     Table tS = new Table(UnitValue.CreatePercentArray(new float[] { 27f, 73f })).UseAllAvailableWidth().SetMarginBottom(10);
                     RigaEsito(tS, "Esito Integrità:", f.EsitoStr, fBold, fReg, colEsito);
                     RigaLivello(tS, "Tipologia Firma eIDAS:", f.LivelloStr, fBold, fReg, colLivello);
@@ -71,6 +122,9 @@ namespace eIDASign
 
                     Riga(tS, "Catena Certification Authority:", f.CatenaCa, fBold, fReg);
                     Riga(tS, "Info / Punti Verifica CA:", f.UrlCa, fBold, fReg);
+
+                    DeviceRgb colEutl = MappaColoreEutl(f.EutlColore);
+                    RigaEutl(tS, "Verifica Lista Fiducia (EUTL):", f.EutlVerificaStr, fBold, fReg, colEutl);
 
                     bool nonValAllaFirma = !string.IsNullOrEmpty(f.StatoFirmaStr) && f.StatoFirmaStr.Contains("NON valido");
                     DeviceRgb colQuadre = nonValAllaFirma ? COL_GRANATA : colLivello;
@@ -91,6 +145,9 @@ namespace eIDASign
 
                         Riga(tS, "Catena Certification Authority TSA:", f.CatenaCaTsa, fBold, fReg);
                         Riga(tS, "Info / Punti Verifica CA TSA:", f.UrlCaTsa, fBold, fReg);
+
+                        DeviceRgb colEutlTsa = MappaColoreEutl(f.EutlTsaColore);
+                        RigaEutl(tS, "Verifica TSA in EUTL:", f.EutlTsaVerificaStr, fBold, fReg, colEutlTsa);
                     }
                     doc.Add(tS);
                     i++;
@@ -127,6 +184,111 @@ namespace eIDASign
             if (File.Exists(tmpRep)) File.Delete(tmpRep);
         }
 
+        private static PdfFormXObject CreaBadgeLucchetto(PdfDocument pdfDoc, bool isValida, bool isFeq, bool isNonCensita, DeviceRgb col)
+        {
+            float w = isValida ? 13.0f : 16.5f;
+            float h = 16.8f;
+            PdfFormXObject xObj = new PdfFormXObject(new Rectangle(0, 0, w, h));
+            PdfCanvas cv = new PdfCanvas(xObj, pdfDoc);
+            cv.SaveState();
+
+            float bodyX = 1.0f;
+            float bodyY = 0.6f;
+            float bodyW = 10.6f;
+            float bodyH = 8.4f;
+            float radius = 1.6f;
+
+            if (isValida && isFeq)
+            {
+                cv.SetLineWidth(1.45f).SetStrokeColor(col);
+                cv.MoveTo(3.4f, bodyY + bodyH);
+                cv.LineTo(3.4f, 11.4f);
+                cv.CurveTo(3.4f, 14.3f, 9.2f, 14.3f, 9.2f, 11.4f);
+                cv.LineTo(9.2f, bodyY + bodyH);
+                cv.Stroke();
+
+                cv.SetFillColor(col);
+                cv.RoundRectangle(bodyX, bodyY, bodyW, bodyH, radius);
+                cv.Fill();
+
+                cv.SetLineWidth(1.6f).SetStrokeColor(ColorConstants.WHITE);
+                cv.MoveTo(3.6f, bodyY + 4.3f);
+                cv.LineTo(5.6f, bodyY + 2.3f);
+                cv.LineTo(9.1f, bodyY + 6.3f);
+                cv.Stroke();
+            }
+            else if (isValida && !isFeq && !isNonCensita)
+            {
+                cv.SetLineWidth(1.35f).SetStrokeColor(col);
+                cv.MoveTo(3.4f, bodyY + bodyH);
+                cv.LineTo(3.4f, 11.4f);
+                cv.CurveTo(3.4f, 14.3f, 9.2f, 14.3f, 9.2f, 11.4f);
+                cv.LineTo(9.2f, bodyY + bodyH);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.3f).SetStrokeColor(col);
+                cv.RoundRectangle(bodyX, bodyY, bodyW, bodyH, radius);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.55f).SetStrokeColor(col);
+                cv.MoveTo(3.6f, bodyY + 4.3f);
+                cv.LineTo(5.6f, bodyY + 2.3f);
+                cv.LineTo(9.1f, bodyY + 6.3f);
+                cv.Stroke();
+            }
+            else if (isValida && isNonCensita)
+            {
+                cv.SetLineWidth(1.35f).SetStrokeColor(col);
+                cv.MoveTo(9.2f, bodyY + bodyH);
+                cv.LineTo(9.2f, 13.0f);
+                cv.CurveTo(9.2f, 15.9f, 3.4f, 15.9f, 3.4f, 13.0f);
+                cv.LineTo(3.4f, bodyY + bodyH + 1.8f);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.3f).SetStrokeColor(col);
+                cv.RoundRectangle(bodyX, bodyY, bodyW, bodyH, radius);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.55f).SetStrokeColor(col);
+                cv.MoveTo(3.6f, bodyY + 4.3f);
+                cv.LineTo(5.6f, bodyY + 2.3f);
+                cv.LineTo(9.1f, bodyY + 6.3f);
+                cv.Stroke();
+            }
+            else
+            {
+                cv.SetLineWidth(1.35f).SetStrokeColor(col);
+                cv.MoveTo(9.2f, bodyY + bodyH);
+                cv.LineTo(9.2f, 13.0f);
+                cv.CurveTo(9.2f, 15.9f, 15.0f, 15.9f, 15.0f, 13.0f);
+                cv.LineTo(15.0f, bodyY + bodyH + 1.8f);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.3f).SetStrokeColor(col);
+                cv.RoundRectangle(bodyX, bodyY, bodyW, bodyH, radius);
+                cv.Stroke();
+
+                cv.SetLineWidth(1.5f).SetStrokeColor(col);
+                cv.MoveTo(3.8f, bodyY + 2.1f);
+                cv.LineTo(8.8f, bodyY + 6.3f);
+                cv.MoveTo(8.8f, bodyY + 2.1f);
+                cv.LineTo(3.8f, bodyY + 6.3f);
+                cv.Stroke();
+            }
+
+            cv.RestoreState();
+            return xObj;
+        }
+
+        private static DeviceRgb MappaColoreEutl(string categoria)
+        {
+            if (categoria == "VERDONE") return COL_VERDONE;
+            if (categoria == "BLU") return COL_BLU_SCURO;
+            if (categoria == "AMBRA") return COL_AMBRA;
+            if (categoria == "GRANATA") return COL_GRANATA;
+            return COL_TESTO_BASE;
+        }
+
         private static Cell CreaCella(Paragraph p, bool isHeader)
         {
             Cell c = new Cell().Add(p)
@@ -149,6 +311,24 @@ namespace eIDASign
             Paragraph pv = new Paragraph(v).SetFont(fv).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
             if (colVal != null) pv.SetFontColor(colVal);
             t.AddCell(CreaCella(pv, false));
+        }
+
+        private static void RigaEutl(Table t, string k, string v, PdfFont fBold, PdfFont fReg, DeviceRgb colPrimaRiga)
+        {
+            t.AddCell(CreaCella(new Paragraph(k).SetFont(fBold).SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f), true));
+            Paragraph p = new Paragraph().SetFontSize(9f).SetMargin(0).SetMultipliedLeading(1.22f);
+            string testo = v ?? "";
+            int nl = testo.IndexOf('\n');
+            if (nl > 0)
+            {
+                p.Add(new Text(testo.Substring(0, nl)).SetFont(fBold).SetFontColor(colPrimaRiga));
+                p.Add(new Text(testo.Substring(nl)).SetFont(fReg).SetFontColor(ColorConstants.BLACK));
+            }
+            else
+            {
+                p.Add(new Text(testo).SetFont(fBold).SetFontColor(colPrimaRiga));
+            }
+            t.AddCell(CreaCella(p, false));
         }
 
         private static void RigaDataApposizione(Table t, string k, string v, PdfFont fBold, PdfFont fReg, Color colQuadre)

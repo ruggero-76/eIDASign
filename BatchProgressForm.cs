@@ -336,12 +336,31 @@ namespace eIDASign
             _btnChiudi.Size = new Size(100, 34);
             _btnChiudi.Text = "Chiudi";
             _btnChiudi.Enabled = false;
-            _btnChiudi.BackColor = Color.FromArgb(2, 132, 199);
-            _btnChiudi.ForeColor = Color.White;
+            _btnChiudi.BackColor = Color.FromArgb(254, 242, 242);
+            _btnChiudi.ForeColor = Color.FromArgb(153, 27, 27);
             _btnChiudi.FlatStyle = FlatStyle.Flat;
-            _btnChiudi.FlatAppearance.BorderSize = 0;
-            _btnChiudi.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            _btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(153, 27, 27);
+            _btnChiudi.FlatAppearance.BorderSize = 1;
+            _btnChiudi.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
             _btnChiudi.Cursor = Cursors.Hand;
+            _btnChiudi.Paint += (s, pe) =>
+            {
+                if (!_btnChiudi.Enabled)
+                {
+                    pe.Graphics.Clear(_btnChiudi.BackColor);
+                    using (Pen p = new Pen(_btnChiudi.FlatAppearance.BorderColor, 1))
+                    {
+                        pe.Graphics.DrawRectangle(p, 0, 0, _btnChiudi.Width - 1, _btnChiudi.Height - 1);
+                    }
+                    TextRenderer.DrawText(
+                        pe.Graphics,
+                        _btnChiudi.Text,
+                        _btnChiudi.Font,
+                        new Rectangle(0, 0, _btnChiudi.Width, _btnChiudi.Height),
+                        _btnChiudi.ForeColor,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+            };
             _btnChiudi.Click += (s, e) => this.Close();
             this.Controls.Add(_btnChiudi);
 
@@ -425,6 +444,7 @@ namespace eIDASign
             _lblStato.ForeColor = Color.FromArgb(22, 101, 52);
             _inCorso = false;
             _btnChiudi.Enabled = true;
+            _btnChiudi.Invalidate();
         }
     }
 }

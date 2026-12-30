@@ -1,12 +1,12 @@
-# eIDASign 1.2 — Software Open Source di Firma Digitale e Verifica eIDAS (Windows)
+# eIDASign 1.3 — Software Open Source di Firma Digitale e Verifica eIDAS (Windows)
 
-**eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Elettronica Qualificata (FEQ)** e la **Firma Elettronica Avanzata (FEA)** — in modalità **singola o massiva** — nei tre formati standard europei **PAdES-B-LTV / LTA (`.pdf`)**, **CAdES-B-LTV / LTA (`.p7m`)** e **XAdES-B-LTV / LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** (singola o multi-file) secondo il **Regolamento (UE) n. 910/2014 (eIDAS)** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
+**eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Elettronica Qualificata (FEQ)** e la **Firma Elettronica Avanzata (FEA)** — in modalità **singola o massiva** — nei tre formati standard europei **PAdES-B-LTV / LTA (`.pdf`)**, **CAdES-B-LTV / LTA (`.p7m`)** e **XAdES-B-LTV / LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** (singola o multi-file, anche retroattiva alla data/ora selezionata) con **controllo incrociato nell'Elenco di Fiducia Europeo (EUTL / TL-IT e 31 Paesi UE/SEE)** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)**, lo standard tecnico **ETSI EN 319 102-1** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
 
-> **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.2.exe` o versione Portabile `.zip`):**  
+> **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.3.exe`, versione Portabile `.zip` o Guida Utente `.pdf`):**  
 > 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com/ruggero-76/eIDASign/releases)**
 
 > ⚠️ **Nota importante sull'installazione in Windows (SmartScreen / Antivirus)**  
-> **eIDASign** è un progetto Open Source gratuito e senza scopo di lucro. Al momento gli eseguibili (`eIDASign_Setup_1.2.exe` e `eIDASign.exe`) non dispongono di una firma digitale commerciale (Code Signing), il cui costo elevato non è sostenibile per un progetto indipendente nelle fasi iniziali.  
+> **eIDASign** è un progetto Open Source gratuito e senza scopo di lucro. Al momento gli eseguibili (`eIDASign_Setup_1.3.exe` e `eIDASign.exe`) non dispongono di una firma digitale commerciale (Code Signing), il cui costo elevato non è sostenibile per un progetto indipendente nelle fasi iniziali.  
 > Di conseguenza, **Windows Defender SmartScreen** o alcuni antivirus potrebbero mostrare un avviso di *"autore sconosciuto"* al primo avvio:
 > 1. Nella finestra blu di Windows, clicca su **Ulteriori informazioni**.
 > 2. Clicca sul pulsante **Esegui comunque** per avviare regolarmente l'installazione.
@@ -20,44 +20,51 @@ Progettato e sviluppato da **Ruggero Del Vecchio** con la collaborazione di **Go
 ## Perché scegliere eIDASign
 
 * **Firma Digitale Singola e Massiva PAdES, CAdES e XAdES (LTV / LTA):**
-  * **PAdES-B-LTV / LTA (`.pdf`):** firma grafica singola o massiva con sigillo DataMatrix (con impronta SHA-256) o Ceralacca su tutte le pagine o su pagina/e e/o intervalli di pagine selezionati (opzionale), impilamento automatico multi-firma, piena conservazione dei documenti **PDF/A** (PDF/A-1, PDF/A-2, PDF/A-3) e controfirme incrementali ad alta compatibilità anche su PDF firmati con altri software.
+  * **PAdES-B-LTV / LTA (`.pdf`):** firma grafica singola o massiva con sigillo DataMatrix (con impronta SHA-256) o Ceralacca su tutte le pagine o su pagina/e e/o intervallo/i di pagine selezionati (opzionale), impilamento automatico multi-firma, piena conservazione dei documenti **PDF/A** (PDF/A-1, PDF/A-2, PDF/A-3) e controfirme incrementali ad alta compatibilità anche su PDF firmati con altri software.
   * **CAdES-B-LTV / LTA (`.p7m`):** firma e imbusta singolarmente o massivamente qualsiasi tipologia di file (`.pdf`, `.doc/.docx`, `.dwg/.dxf`, `.odt`, `.zip`, immagini, ecc.) e supporta co-firme parallele su buste `.p7m` già firmate.
   * **XAdES-B-LTV / LTA (`.xml`):** firma singola o massiva XML-DSig / XAdES *Enveloped* (anche multi-firma) per Fatture Elettroniche e atti amministrativi.
+* **Verifica eIDAS / CAD con Controllo Incrociato EUTL (31 Paesi UE/SEE) e Verifica Retroattiva:**
+  * Scarica e mantiene aggiornata in locale la cache delle Trusted List nazionali di tutti i **31 Paesi UE/SEE** (inclusa la **TL-IT di AgID** per l'Italia), verificando stato di attività, eventuale revoca e profilo ETSI di **CA** (`CA/QC`, `CA/PKC`, `NationalRootCA-QC`) e **TSA** (`TSA/QTST`, `TSA`).
+  * Consente di verificare la validità storica di firme e marche temporali sia alla data/ora corrente sia **alla data/ora di apposizione della firma** oppure a una **data/ora personalizzata** tramite calendario dedicato.
 * **Compatibilità Hardware Completa:** Funziona con Smart Card, Token USB, Carta Nazionale dei Servizi (CNS / TS-CNS), Carta d'Identità Elettronica (CIE) e dispositivi di firma Aruba, InfoCert, Namirial, Poste, Intesi Group, ecc.
-* **Validazione a Lungo Termine (LTV) e Marca Temporale RFC 3161 (LTA):** Incorpora automaticamente le risposte OCSP / CRL e supporta qualsiasi server TSA RFC 3161 (con memorizzazione degli ultimi 3 server utilizzati e fallback intelligente al profilo `-B-B` in assenza di connessione).
-* **Verifica eIDAS / CAD Selettiva Multi-File, Estrazione Buste `.p7m` e Report PDF Massivi:** Verifica l'integrità crittografica, la catena delle Certification Authority (CA), la qualifica FEQ / FEA, la scadenza e la marca temporale di uno o più file `.pdf`, buste `.p7m` (con decodifica ricorsiva ed estrazione singola o massiva del documento originale anche da buste plurifirmate annidate *"a matrioska"*) e file `.xml`, generando uno o più **Report di Verifica PDF a codice cromatico ad alto contrasto** (verdone scuro, blu scuro, rosso granata) leggibili sia a schermo sia su stampa in bianco e nero.
+* **Validazione a Lungo Termine (LTV) e Marca Temporale RFC 3161:** Incorpora automaticamente le risposte OCSP / CRL e supporta qualsiasi server TSA RFC 3161 (con memorizzazione degli ultimi 3 server utilizzati e fallback intelligente al profilo `-B-B` in assenza di connessione).
+* **Report PDF a 4 Livelli (ETSI EN 319 102-1) ed Estrazione Buste `.p7m`:** Decodifica ricorsivamente ed estrae singolarmente o massivamente i documenti originali incorporati nelle buste `.p7m` (anche annidate *"a matrioska"*) e genera **Report di Verifica PDF** (singoli o massivi) con **icone vettoriali a lucchetto** (chiuso pieno con spunta, chiuso contorno con spunta, sganciato contorno con spunta, aperto contorno con `"X"`) e codice cromatico ad alto contrasto (**verdone scuro**, **blu scuro**, **ambra scuro**, **rosso granata**), immediatamente distinguibili sia a schermo sia su stampe in bianco e nero.
 * **Leggero e Compatibile:** Funziona nativamente su **Windows 7 SP1, Windows 8/8.1, Windows 10 e Windows 11** (richiede solo .NET Framework 4.7.2+).
 
 ---
 
-## Novità e Migliorie della versione 1.2
+## Novità e Migliorie della versione 1.3
 
 ### Nuove funzionalità
-* **Firma Massiva (PAdES, CAdES e XAdES):** nuovo pulsante dedicato per firmare interi lotti di documenti in un'unica operazione, con scelta della cartella di destinazione (stessa cartella di origine oppure cartella personalizzata tramite pulsante `"Sfoglia..."`) e finestra con barra di avanzamento.
-* **Sigillo grafico PAdES su singola pagina o intervalli di pagine:** possibilità opzionale di indicare la pagina o gli intervalli di pagine su cui apporre il sigillo grafico (es. `1` oppure `3, 5-8, 10`), con controllo preventivo rispetto al numero complessivo di pagine del documento.
-* **Verifica Multi-File e Anteprima Unificata:** verifica simultanea di più documenti firmati per formato (`.pdf`, `.p7m`, `.xml`) con menu a tendina per ispezionare singolarmente ciascun file verificato.
-* **Esportazione massiva dei Report PDF:** salvataggio automatico in blocco dei Report di Verifica PDF per tutti i documenti elaborati, con selezione della cartella di destinazione.
-* **Decodifica ed estrazione massiva di buste CAdES (`.p7m`):** estrazione singola o in blocco dei documenti originali incorporati nelle buste `.p7m`, incluse buste plurifirmate annidate *"a matrioska"* (`.p7m.p7m`), con scelta della cartella di salvataggio.
+* **Integrazione completa con l'Elenco di Fiducia Europeo (EUTL / TL-IT e 31 Paesi UE/SEE):** aggiunto il pulsante **`Aggiorna lista CA (EUTL)`** con finestra dedicata per scaricare in locale le Trusted List ufficiali di tutti i **31 Paesi UE/SEE** (con fallback TLS/SNI compatibile anche con Windows 7) e controllo incrociato automatico su CA e TSA sia qualificate (`CA/QC`, `TSA/QTST`) che non qualificate e nazionali (`CA/PKC`, `NationalRootCA-QC`, `TSA`).
+* **Verifica Retroattiva alla Data di Firma o a Data Personalizzata:** finestra di selezione della data/ora di riferimento prima della verifica (data/ora corrente, data/ora di apposizione della firma incorporata oppure data e ora scelte da calendario) per accertare la validità storica dei certificati anche dopo la loro scadenza naturale.
 
 ### Migliorie
-* **Ottimizzazione struttura campo firma PAdES su singola pagina:** unificazione tra campo firma padre e widget grafico nelle firme su pagina singola per evitare falsi avvisi di annotazioni su Adobe Reader e verificatori.
-* **Conservazione garantita della conformità PDF/A:** mantenimento della conformità **PDF/A-1, PDF/A-2 e PDF/A-3** durante la firma PAdES anche in presenza di documenti con allegati incorporati o risorse font di terze parti non incorporate.
-* **Interfaccia e testi aggiornati:** rinnovati i testi informativi nelle schede `PAdES`, `CAdES` e `XAdES` e perfezionata la leggibilità dei riquadri elenco e delle finestre di riepilogo delle operazioni massive.
+* **Classificazione a 4 livelli conforme allo standard europeo ETSI EN 319 102-1:** distinzione rigorosa nell'anteprima e nel Report PDF tra **FEQ censita in EUTL** (verdone scuro), **FEA censita in EUTL / TL-IT** (blu scuro, incluse TS-CNS e CIE), **Firma Integra FEA con CA non censita in TSL** (ambra scuro, es. ricevute SdI Agenzia delle Entrate) e **Firma Non Valida / Revocata** (rosso granata).
+* **Icone vettoriali a lucchetto nei Report PDF (ottimizzate anche per stampa B/N):** inserimento nel titolo di ogni firma verificata di icone vettoriali: **lucchetto chiuso pieno con spunta bianca** in verdone scuro (FEQ), **lucchetto chiuso contorno con spunta** in blu scuro (FEA censita), **lucchetto sganciato contorno con spunta** in ambra scuro (Firma integra con CA non censita in TSL) e **lucchetto aperto contorno con `"X"`** in rosso granata (Firma non valida o revocata).
+* **Rilevamento automatico della versione applicativa nei metadati PDF:** scrittura dinamica della versione compilata (`eIDASign 1.3`) sia nel campo `/Producer` del documento sia nel dizionario `/Prop_Build` della firma digitale (visibile nei dettagli firma di Adobe Reader).
+* **Uniformità grafica e centratura delle finestre di dialogo:** uniformato lo stile rosso granata del pulsante `"Chiudi"` in tutte le finestre di elaborazione massiva e centrati automaticamente tutti i messaggi di conferma e avviso rispetto alla finestra principale.
 
 ---
 
-## Storico Versioni — Novità della versione 1.1
+## Storico Versioni
 
+### Novità e Migliorie della versione 1.2
+* **Firma Massiva (PAdES, CAdES e XAdES):** pulsante dedicato per firmare interi lotti di documenti con scelta della cartella di destinazione (stessa cartella di origine o cartella personalizzata) e barra di avanzamento.
+* **Sigillo grafico PAdES su singola pagina o intervalli di pagine:** selezione opzionale delle pagine su cui apporre il sigillo grafico (es. `1` oppure `3, 5-8, 10`) con controllo preventivo sul numero totale di pagine del documento.
+* **Verifica Multi-File, Report PDF Massivi ed Estrazione Massiva `.p7m`:** verifica simultanea per formato con menu a tendina, salvataggio in blocco dei Report PDF e decodifica/estrazione ricorsiva singola o massiva di buste CAdES anche annidate *"a matrioska"*.
+* **Ottimizzazione campo firma PAdES e piena conservazione PDF/A:** unificazione campo firma/widget su singola pagina per eliminare falsi avvisi di annotazioni su Adobe Reader e conservazione garantita della conformità **PDF/A-1, PDF/A-2 e PDF/A-3**.
+
+### Novità della versione 1.1
 * **Nuovi formati di firma:** aggiunta la firma digitale **CAdES-B-LTV / LTA (`.p7m`)** per qualsiasi tipologia di file e la firma **XAdES-B-LTV / LTA (`.xml`)** (incluse co-firme parallele su documenti già firmati), con fallback automatico al profilo `-B-B` offline.
 * **Interfaccia a schede dedicate (`PAdES`, `CAdES`, `XAdES`):** finestra principale con guida rapida integrata, riquadri informativi contestuali e verifica selettiva per formato.
-* **Interoperabilità europea e controfirme PAdES incrementali:** conformità agli standard **ETSI / eIDAS / AgID** per piena validazione e controfirme incrementali compatibili con i principali verificatori nazionali ed europei.
-* **Verifica avanzata, Report cromatico e cronologia TSA:** verifica dell'impronta delle marche temporali XAdES, codice cromatico ad alto contrasto nell'anteprima e nel Report PDF, e memorizzazione degli ultimi 3 server TSA in `%AppData%\eIDASign`.
+* **Interoperabilità europea, controfirme PAdES incrementali e cronologia TSA:** conformità agli standard **ETSI / eIDAS / AgID**, controfirme incrementali compatibili con i principali verificatori europei, verifica avanzata delle marche temporali e memorizzazione degli ultimi 3 server TSA in `%AppData%\eIDASign`.
 
 ---
 
 ## Sicurezza, Trasparenza e Privacy
 
-* **Privacy totale (100% Locale):** `eIDASign` elabora tutti i documenti e i certificati esclusivamente in locale sul computer dell'utente. Nessun file, dato personale, PIN o impronta viene mai trasmesso a server esterni (fatta eccezione per le richieste standard OCSP/CRL delle Certification Authority e l'eventuale server TSA configurato volontariamente dall'utente).
+* **Privacy totale (100% Locale):** `eIDASign` elabora tutti i documenti e i certificati esclusivamente in locale sul computer dell'utente. Nessun file, dato personale, PIN o impronta viene mai trasmesso a server esterni (fatta eccezione per le richieste standard OCSP/CRL delle Certification Authority, il download volontario delle Trusted List pubbliche EUTL/AgID e l'eventuale server TSA configurato dall'utente).
 * **Build Riproducibile e Verificabile:** Tutti gli eseguibili e gli installer rilasciati nella sezione *Releases* sono compilati automaticamente dai server cloud di **GitHub Actions** a partire dal codice sorgente pubblico presente in questo repository (`https://github.com/ruggero-76/eIDASign`), accompagnati dalle relative impronte crittografiche nel file `SHA256SUMS.txt`.
 * **Autore e Maintainer:** Ruggero Del Vecchio (`@ruggero-76`).
 

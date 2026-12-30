@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows.Forms;
 using iText.Kernel.Pdf;
@@ -19,10 +20,104 @@ namespace eIDASign
         public string NomeCampo, Firmatario, Ente, Seriale, CatenaCa, UrlCa, EsitoStr, LivelloStr, StatoFirmaStr, StatoVerificaStr;
         public string MarcaTemporaleStr = "Non presente", EnteTsa = "", CertificatoTsa = "", StatoTsa = "", CatenaCaTsa = "", UrlCaTsa = "", ProfiloSigla = "CAdES / XAdES";
         public bool HaMarcaTemporale = false;
+        public string EutlVerificaStr = "Verifica crittografica interna (Lista EUTL non ancora scaricata in locale)";
+        public string EutlColore = "BASE";
+        public bool EutlRevocato = false;
+        public bool EutlNonCensita = false;
+        public string EutlNomeLista = "TL-IT (AgID)";
+        public string CodicePaeseCa = "IT";
+        public string EutlTsaVerificaStr = "";
+        public string EutlTsaColore = "BASE";
+    }
+
+    internal static class NativeMessageBoxCentering
+    {
+        private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hInstance, int threadId);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnhookWindowsHookEx(IntPtr idHook);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr idHook, int nCode, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+        [DllImport("kernel32.dll")]
+        private static extern int GetCurrentThreadId();
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        private const int WH_CBT = 5;
+        private const int HCBT_ACTIVATE = 5;
+
+        public static DialogResult ShowCentered(IWin32Window owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            IntPtr hHook = IntPtr.Zero;
+            IntPtr hOwner = IntPtr.Zero;
+
+            if (owner != null)
+                hOwner = owner.Handle;
+            else if (Form.ActiveForm != null)
+                hOwner = Form.ActiveForm.Handle;
+            else if (Application.OpenForms.Count > 0)
+                hOwner = Application.OpenForms[0].Handle;
+
+            HookProc callback = delegate(int nCode, IntPtr wParam, IntPtr lParam)
+            {
+                if (nCode == HCBT_ACTIVATE && hOwner != IntPtr.Zero)
+                {
+                    RECT rOwner, rDlg;
+                    if (GetWindowRect(hOwner, out rOwner) && GetWindowRect(wParam, out rDlg))
+                    {
+                        int dlgW = rDlg.Right - rDlg.Left;
+                        int dlgH = rDlg.Bottom - rDlg.Top;
+                        int x = rOwner.Left + ((rOwner.Right - rOwner.Left) - dlgW) / 2;
+                        int y = rOwner.Top + ((rOwner.Bottom - rOwner.Top) - dlgH) / 2;
+                        MoveWindow(wParam, x, y, dlgW, dlgH, false);
+                    }
+                    UnhookWindowsHookEx(hHook);
+                    hHook = IntPtr.Zero;
+                }
+                return CallNextHookEx(hHook, nCode, wParam, lParam);
+            };
+
+            hHook = SetWindowsHookEx(WH_CBT, callback, IntPtr.Zero, GetCurrentThreadId());
+            try
+            {
+                return owner != null
+                    ? MessageBox.Show(owner, text, caption, buttons, icon)
+                    : MessageBox.Show(text, caption, buttons, icon);
+            }
+            finally
+            {
+                if (hHook != IntPtr.Zero)
+                    UnhookWindowsHookEx(hHook);
+            }
+        }
     }
 
     public static class VerificaEngine
     {
+        public static bool MostraConfermaAperturaReport(IWin32Window owner, string repPath)
+        {
+            string msg = "Report PDF salvato in:\n" + repPath + "\n\nVuoi aprire subito il Report PDF?";
+            return NativeMessageBoxCentering.ShowCentered(owner, msg, "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes;
+        }
+
         public static void AvviaVerificaConCalendario(FormatoFirmaScelto? formatoFiltro = null)
         {
             DateTime dataRif = DateTime.Now;
@@ -108,7 +203,7 @@ namespace eIDASign
                 {
                     string repPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(filePath) + "_report.pdf");
                     ReportPdfBuilder.CreaReport(filePath, repPath, dataRif, hasDss, firme);
-                    if (MessageBox.Show("Report PDF salvato in:\n" + repPath + "\n\nVuoi aprire subito il Report PDF?", "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    if (MostraConfermaAperturaReport(null, repPath))
                         Process.Start(new ProcessStartInfo("explorer.exe", "\"" + repPath + "\"") { UseShellExecute = false });
                 }
             }
@@ -233,19 +328,36 @@ namespace eIDASign
                     DateTime dtSig = pk.GetSignDate().ToLocalTime();
                     BcX509.X509Certificate bc = pk.GetSigningCertificate();
                     X509Certificate2 c2 = new X509Certificate2(bc.GetEncoded());
-                    string enteTsa, certTsa, statoTsa, catenaCaTsa, urlCaTsa, sigla;
-                    string tsaInfo = TsaVerifierHelper.EstraiInfoMarcaTemporale(pk, dataVer, out hasTsa, out enteTsa, out certTsa, out statoTsa, out catenaCaTsa, out urlCaTsa);
+                    string enteTsa, certTsa, statoTsa, catenaCaTsa, urlCaTsa, sigla, eutlTsaStr, eutlTsaCol;
+                    string tsaInfo = TsaVerifierHelper.EstraiInfoMarcaTemporale(pk, dataVer, out hasTsa, out enteTsa, out certTsa, out statoTsa, out catenaCaTsa, out urlCaTsa, out eutlTsaStr, out eutlTsaCol);
                     string profEsteso = TsaVerifierHelper.CalcolaProfiloSingolaFirma(hasDss, hasTsa, out sigla);
-                    string qualBase = IsFeq(bc) ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)" : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)";
+
+                    EutlVerificationOutcome eutlEsito = EutlManager.VerificaCertificatoFirma(c2, bc, dataVer);
+                    bool isFeqValida = eutlEsito.IsQualificato && !eutlEsito.IsRevocatoInEutl;
+                    string qualBase = isFeqValida
+                        ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)"
+                        : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)";
+
+                    string esitoFinal = !okInt
+                        ? "NON VALIDA — Documento alterato o firma corrotta"
+                        : (eutlEsito.IsRevocatoInEutl
+                            ? "NON VALIDA — Prestatore/Servizio revocato nella lista di fiducia"
+                            : (copre ? "VALIDA — Integrità crittografica verificata (copre l'intero documento)" : "VALIDA — Integrità crittografica verificata (con revisioni incrementali DSS/LTV o controfirme)"));
+
                     lista.Add(new InfoFirmaVerificata
                     {
                         NomeCampo = n, Firmatario = TsaVerifierHelper.FormattaFirmatarioConCodice(c2, CertHelper.EstraiNomeFirmatario(c2)),
                         Ente = TsaVerifierHelper.FormattaEnteConVatIt(c2, true, CertHelper.EstraiEnteCertificatore(c2)), Seriale = c2.SerialNumber,
-                        EsitoStr = !okInt ? "NON VALIDA — Documento alterato o firma corrotta" : (copre ? "VALIDA — Integrità crittografica verificata (copre l'intero documento)" : "VALIDA — Integrità crittografica verificata (con revisioni incrementali DSS/LTV o controfirme)"),
+                        EsitoStr = esitoFinal,
                         LivelloStr = qualBase + "\nProfilo Tecnico: " + profEsteso, ProfiloSigla = sigla,
                         StatoFirmaStr = dtSig.ToString("dd.MM.yyyy HH:mm:ss") + (dtSig >= c2.NotBefore && dtSig <= c2.NotAfter ? " [Valido alla firma]" : " [NON valido alla firma]"),
                         StatoVerificaStr = dataVer >= c2.NotBefore && dataVer <= c2.NotAfter ? "ATTIVO (Valido dal " + c2.NotBefore.ToString("dd.MM.yyyy") + " al " + c2.NotAfter.ToString("dd.MM.yyyy") + ")" : "SCADUTO il " + c2.NotAfter.ToString("dd.MM.yyyy"),
                         MarcaTemporaleStr = tsaInfo, EnteTsa = enteTsa, CertificatoTsa = certTsa, StatoTsa = statoTsa, CatenaCaTsa = catenaCaTsa, UrlCaTsa = urlCaTsa, HaMarcaTemporale = hasTsa,
+                        EutlVerificaStr = eutlEsito.TestoRigaReport, EutlColore = eutlEsito.ColoreCategoria, EutlRevocato = eutlEsito.IsRevocatoInEutl,
+                        EutlNonCensita = (eutlEsito.ColoreCategoria == "AMBRA"),
+                        EutlNomeLista = eutlEsito.NomeListaNazionale,
+                        CodicePaeseCa = eutlEsito.CodicePaese,
+                        EutlTsaVerificaStr = eutlTsaStr, EutlTsaColore = eutlTsaCol,
                         CatenaCa = CostruisciCatenaCaPulita(c2), UrlCa = EstraiUrlCaPuliti(bc)
                     });
                 }
@@ -254,7 +366,7 @@ namespace eIDASign
         }
 
         public static string CostruisciCatenaCaPulita(X509Certificate2 c2) { return TsaVerifierHelper.CostruisciCatenaCaTsa(c2, new List<BcX509.X509Certificate>()); }
-        public static bool IsFeq(BcX509.X509Certificate c) { try { Asn1OctetString e = c.GetExtensionValue(X509Extensions.QCStatements); if (e == null) return false; string d = BitConverter.ToString(e.GetOctets()); return d.Contains("04-00-8E-46-01-01") || d.Contains("04-00-8E-46-01-04"); } catch { return false; } }
+        public static bool IsFeq(BcX509.X509Certificate c) { return EutlManager.HasQcStatementQualifier(c); }
         public static string EstraiUrlCaPuliti(BcX509.X509Certificate c) { List<string> r = new List<string>(); try { Asn1OctetString a = c.GetExtensionValue(X509Extensions.AuthorityInfoAccess); if (a != null) foreach (AccessDescription ad in AuthorityInformationAccess.GetInstance(Asn1Object.FromByteArray(a.GetOctets())).GetAccessDescriptions()) { string u = ad.AccessLocation.Name.ToString(); if (u.StartsWith("http", StringComparison.OrdinalIgnoreCase)) r.Add((ad.AccessMethod.Id == "1.3.6.1.5.5.7.48.1" ? "OCSP: " : "CA Issuers: ") + u); } } catch { } return r.Count > 0 ? string.Join("\n", r.Distinct()) : "Informazioni incluse nella catena di certificazione"; }
     }
 }

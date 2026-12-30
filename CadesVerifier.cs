@@ -59,6 +59,7 @@ namespace eIDASign
 
                     DateTime? dtSig = EstraiSigningTime(si);
                     X509Certificate2 c2 = new X509Certificate2(bcCert.GetEncoded());
+                    EutlVerificationOutcome eutlRes = EutlManager.VerificaCertificatoFirma(c2, bcCert, dataVer);
 
                     string statoFirma = dtSig.HasValue
                         ? dtSig.Value.ToString("dd.MM.yyyy HH:mm:ss") + (dtSig.Value >= c2.NotBefore && dtSig.Value <= c2.NotAfter ? " [Valido alla firma]" : " [NON valido alla firma]")
@@ -66,18 +67,34 @@ namespace eIDASign
 
                     string sufStrato = livelloStrato > 1 ? (" (Busta interna liv. " + livelloStrato + ")") : "";
 
+                    bool isQualificata = eutlRes.IsQualificato && !eutlRes.IsRevocatoInEutl;
+                    string livelloBase = isQualificata
+                        ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)"
+                        : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)";
+
+                    string esitoBase = !okInt
+                        ? "NON VALIDA — Busta CAdES alterata o firma corrotta" + sufStrato
+                        : (eutlRes.IsRevocatoInEutl
+                            ? "NON VALIDA — Prestatore/Certificato revocato o non più attivo nella EUTL" + sufStrato
+                            : "VALIDA — Integrità crittografica della busta CAdES verificata" + sufStrato);
+
                     InfoFirmaVerificata info = new InfoFirmaVerificata
                     {
                         NomeCampo = "Firmatario_CAdES_" + idx + sufStrato,
                         Firmatario = TsaVerifierHelper.FormattaFirmatarioConCodice(c2, CertHelper.EstraiNomeFirmatario(c2)),
                         Ente = TsaVerifierHelper.FormattaEnteConVatIt(c2, true, CertHelper.EstraiEnteCertificatore(c2)),
                         Seriale = c2.SerialNumber,
-                        EsitoStr = okInt ? "VALIDA — Integrità crittografica della busta CAdES verificata" + sufStrato : "NON VALIDA — Busta CAdES alterata o firma corrotta" + sufStrato,
-                        LivelloStr = VerificaEngine.IsFeq(bcCert) ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)" : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)",
+                        EsitoStr = esitoBase,
+                        LivelloStr = livelloBase,
                         StatoFirmaStr = statoFirma,
                         StatoVerificaStr = dataVer >= c2.NotBefore && dataVer <= c2.NotAfter ? "ATTIVO (Valido dal " + c2.NotBefore.ToString("dd.MM.yyyy") + " al " + c2.NotAfter.ToString("dd.MM.yyyy") + ")" : "SCADUTO il " + c2.NotAfter.ToString("dd.MM.yyyy"),
                         CatenaCa = TsaVerifierHelper.CostruisciCatenaCaTsa(c2, allStoreCerts),
-                        UrlCa = VerificaEngine.EstraiUrlCaPuliti(bcCert)
+                        UrlCa = VerificaEngine.EstraiUrlCaPuliti(bcCert),
+                        EutlVerificaStr = eutlRes.TestoRigaReport,
+                        EutlColore = eutlRes.ColoreCategoria,
+                        EutlRevocato = eutlRes.IsRevocatoInEutl,
+                        EutlNonCensita = (eutlRes.ColoreCategoria == "AMBRA"),
+                        EutlNomeLista = eutlRes.NomeListaNazionale
                     };
                     CadesXadesTsaHelper.AnalizzaTsaEProfiloCades(si, dataVer, info);
                     lista.Add(info);

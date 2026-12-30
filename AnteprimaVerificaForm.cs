@@ -23,7 +23,7 @@ namespace eIDASign
                 if (Firme == null || Firme.Count == 0) return false;
                 for (int i = 0; i < Firme.Count; i++)
                 {
-                    if (string.IsNullOrEmpty(Firme[i].EsitoStr) || !Firme[i].EsitoStr.StartsWith("VALIDA"))
+                    if (string.IsNullOrEmpty(Firme[i].EsitoStr) || !Firme[i].EsitoStr.StartsWith("VALIDA") || Firme[i].EutlRevocato)
                         return false;
                 }
                 return true;
@@ -42,6 +42,7 @@ namespace eIDASign
 
         private static readonly Color COL_VERDONE = Color.FromArgb(21, 101, 52);
         private static readonly Color COL_BLU_SCURO = Color.FromArgb(30, 58, 138);
+        private static readonly Color COL_AMBRA = Color.FromArgb(180, 83, 9);
         private static readonly Color COL_GRANATA = Color.FromArgb(153, 27, 27);
         private static readonly Color COL_TESTO_BASE = Color.FromArgb(51, 65, 85);
 
@@ -84,7 +85,7 @@ namespace eIDASign
 
             this.Controls.Add(new Label
             {
-                Text = "Riepilogo Verifica Firme Digitali (eIDAS / CAD)",
+                Text = "Riepilogo Verifica Firme Digitali (eIDAS)",
                 Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
                 Location = new Point(margine, y),
@@ -94,28 +95,85 @@ namespace eIDASign
 
             if (isMulti)
             {
-                int validi = 0;
-                for (int i = 0; i < _risultati.Count; i++)
-                    if (_risultati[i].IsValido) validi++;
-                int nonValidi = _risultati.Count - validi;
+                int validiFeq = 0;
+                int validiFeaCensiti = 0;
+                int validiFeaNonCensiti = 0;
+                int nonValidi = 0;
 
-                Panel pnlRiepilogo = new Panel
+                for (int i = 0; i < _risultati.Count; i++)
+                {
+                    RisultatoVerificaSingoloFile res = _risultati[i];
+                    if (!res.IsValido)
+                    {
+                        nonValidi++;
+                    }
+                    else
+                    {
+                        bool hasFeq = false;
+                        bool hasFeaCensita = false;
+                        for (int j = 0; j < res.Firme.Count; j++)
+                        {
+                            InfoFirmaVerificata fm = res.Firme[j];
+                            bool fFeq = !string.IsNullOrEmpty(fm.LivelloStr) && fm.LivelloStr.Contains("FEQ");
+                            bool fNonCensita = !fFeq && (fm.EutlNonCensita || fm.EutlColore == "AMBRA");
+                            if (fFeq) hasFeq = true;
+                            else if (!fNonCensita) hasFeaCensita = true;
+                        }
+                        if (hasFeq) validiFeq++;
+                        else if (hasFeaCensita) validiFeaCensiti++;
+                        else validiFeaNonCensiti++;
+                    }
+                }
+
+                RichTextBox rtbRiepilogo = new RichTextBox
                 {
                     Location = new Point(margine, y),
-                    Size = new Size(larghezzaContenuto, 28),
-                    BackColor = (nonValidi == 0) ? Color.FromArgb(240, 253, 244) : Color.FromArgb(254, 242, 242)
+                    Size = new Size(larghezzaContenuto, 24),
+                    ReadOnly = true,
+                    BorderStyle = BorderStyle.None,
+                    BackColor = Color.White,
+                    ScrollBars = RichTextBoxScrollBars.None,
+                    TabStop = false,
+                    Margin = new Padding(0),
+                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold)
                 };
-                Label lblRiep = new Label
+
+                rtbRiepilogo.SelectionFont = new Font("Segoe UI", 9.1f, FontStyle.Bold);
+                rtbRiepilogo.SelectionColor = Color.Black;
+                rtbRiepilogo.AppendText("Verifica Multi-File: " + _risultati.Count + " documenti verificati — ");
+
+                List<KeyValuePair<string, Color>> segmenti = new List<KeyValuePair<string, Color>>();
+                int totValidi = validiFeq + validiFeaCensiti + validiFeaNonCensiti;
+                if (totValidi == 0)
                 {
-                    Text = "Verifica Multi-File: " + _risultati.Count + " documenti verificati — " + validi + " validi, " + nonValidi + " non validi",
-                    Location = new Point(10, 5),
-                    AutoSize = true,
-                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
-                    ForeColor = (nonValidi == 0) ? Color.FromArgb(22, 101, 52) : Color.FromArgb(185, 28, 28)
-                };
-                pnlRiepilogo.Controls.Add(lblRiep);
-                this.Controls.Add(pnlRiepilogo);
-                y += 34;
+                    segmenti.Add(new KeyValuePair<string, Color>("0 validi", COL_GRANATA));
+                }
+                else
+                {
+                    if (validiFeq > 0)
+                        segmenti.Add(new KeyValuePair<string, Color>(validiFeq + " validi", COL_VERDONE));
+                    if (validiFeaCensiti > 0)
+                        segmenti.Add(new KeyValuePair<string, Color>(validiFeaCensiti + " validi", COL_BLU_SCURO));
+                    if (validiFeaNonCensiti > 0)
+                        segmenti.Add(new KeyValuePair<string, Color>(validiFeaNonCensiti + " validi", COL_AMBRA));
+                }
+                segmenti.Add(new KeyValuePair<string, Color>(nonValidi + " non validi", COL_GRANATA));
+
+                for (int s = 0; s < segmenti.Count; s++)
+                {
+                    if (s > 0)
+                    {
+                        rtbRiepilogo.SelectionFont = new Font("Segoe UI", 9.1f, FontStyle.Bold);
+                        rtbRiepilogo.SelectionColor = Color.Black;
+                        rtbRiepilogo.AppendText(", ");
+                    }
+                    rtbRiepilogo.SelectionFont = new Font("Segoe UI", 9.1f, FontStyle.Bold);
+                    rtbRiepilogo.SelectionColor = segmenti[s].Value;
+                    rtbRiepilogo.AppendText(segmenti[s].Key);
+                }
+
+                this.Controls.Add(rtbRiepilogo);
+                y += 30;
 
                 Label lblSel = new Label
                 {
@@ -153,7 +211,7 @@ namespace eIDASign
             _rtb = new RichTextBox
             {
                 Location = new Point(margine, y),
-                Size = new Size(larghezzaContenuto, isMulti ? 346 : 384),
+                Size = new Size(larghezzaContenuto, isMulti ? 350 : 384),
                 ReadOnly = true,
                 BackColor = Color.FromArgb(248, 250, 252),
                 BorderStyle = BorderStyle.FixedSingle,
@@ -168,7 +226,7 @@ namespace eIDASign
             int hBtn = 36;
             if (!isMulti)
             {
-                int wSingolo = (larghezzaContenuto - 12) / 2;
+                int wSingolo = (larghezzaContenuto - 8) / 2;
                 Button btnSalva = new Button
                 {
                     Text = "Salva Report PDF",
@@ -191,15 +249,15 @@ namespace eIDASign
                 Button btnChiudi = new Button
                 {
                     Text = "Chiudi",
-                    Location = new Point(margine + wSingolo + 12, y),
-                    Size = new Size(larghezzaContenuto - wSingolo - 12, hBtn),
-                    BackColor = Color.FromArgb(241, 245, 249),
-                    ForeColor = Color.FromArgb(71, 85, 105),
+                    Location = new Point(margine + wSingolo + 8, y),
+                    Size = new Size(larghezzaContenuto - wSingolo - 8, hBtn),
+                    BackColor = Color.FromArgb(254, 242, 242),
+                    ForeColor = Color.FromArgb(153, 27, 27),
                     FlatStyle = FlatStyle.Flat,
-                    Font = new Font("Segoe UI", 9.5f),
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                     Cursor = Cursors.Hand
                 };
-                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(153, 27, 27);
                 btnChiudi.FlatAppearance.BorderSize = 1;
                 btnChiudi.Click += (s, e) =>
                 {
@@ -212,9 +270,9 @@ namespace eIDASign
             }
             else
             {
-                int wReport = 248;
-                int wChiudi = 116;
-                int gap = 12;
+                int wReport = 250;
+                int wChiudi = 120;
+                int gap = 8;
 
                 Button btnSalvaSel = new Button
                 {
@@ -250,13 +308,13 @@ namespace eIDASign
                     Text = "Chiudi",
                     Location = new Point(margine + wReport + gap + wReport + gap, y),
                     Size = new Size(wChiudi, hBtn),
-                    BackColor = Color.FromArgb(241, 245, 249),
-                    ForeColor = Color.FromArgb(71, 85, 105),
+                    BackColor = Color.FromArgb(254, 242, 242),
+                    ForeColor = Color.FromArgb(153, 27, 27),
                     FlatStyle = FlatStyle.Flat,
-                    Font = new Font("Segoe UI", 9.1f),
+                    Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
                     Cursor = Cursors.Hand
                 };
-                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+                btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(153, 27, 27);
                 btnChiudi.FlatAppearance.BorderSize = 1;
                 btnChiudi.Click += (s, e) =>
                 {
@@ -297,7 +355,7 @@ namespace eIDASign
         {
             if (doc == null || !string.IsNullOrEmpty(doc.ErroreLettura) || doc.Firme == null || doc.Firme.Count == 0)
             {
-                MessageBox.Show("Il documento selezionato non contiene firme verificabili per generare il Report PDF.",
+                MessageBox.Show(this, "Il documento selezionato non contiene firme verificabili per generare il Report PDF.",
                     "eIDASign - Report Non Disponibile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -306,15 +364,14 @@ namespace eIDASign
                 string dir = Path.GetDirectoryName(doc.FilePath);
                 string repPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(doc.FilePath) + "_report.pdf");
                 ReportPdfBuilder.CreaReport(doc.FilePath, repPath, doc.DataVerifica, doc.HasDss, doc.Firme);
-                if (MessageBox.Show("Report PDF salvato in:\n" + repPath + "\n\nVuoi aprire subito il Report PDF?",
-                    "eIDASign", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                if (VerificaEngine.MostraConfermaAperturaReport(this, repPath))
                 {
                     Process.Start(new ProcessStartInfo("explorer.exe", "\"" + repPath + "\"") { UseShellExecute = false });
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Errore durante il salvataggio del Report PDF:\n\n" + ex.Message,
+                MessageBox.Show(this, "Errore durante il salvataggio del Report PDF:\n\n" + ex.Message,
                     "eIDASign", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -330,7 +387,7 @@ namespace eIDASign
 
             if (esportabili.Count == 0)
             {
-                MessageBox.Show("Nessuno dei documenti verificati contiene firme leggibili per generare il Report PDF.",
+                MessageBox.Show(this, "Nessuno dei documenti verificati contiene firme leggibili per generare il Report PDF.",
                     "eIDASign - Nessun Report Esportabile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -379,11 +436,26 @@ namespace eIDASign
             foreach (InfoFirmaVerificata f in firme)
             {
                 bool isFeq = !string.IsNullOrEmpty(f.LivelloStr) && f.LivelloStr.Contains("FEQ");
-                bool valida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA");
-                Color colEsito = !valida ? COL_GRANATA : (isFeq ? COL_VERDONE : COL_BLU_SCURO);
-                Color colLivello = isFeq ? COL_VERDONE : COL_BLU_SCURO;
+                bool valida = !string.IsNullOrEmpty(f.EsitoStr) && f.EsitoStr.StartsWith("VALIDA") && !f.EutlRevocato;
+                bool caNonCensita = !isFeq && (f.EutlNonCensita || f.EutlColore == "AMBRA");
+                bool nonCensita = valida && caNonCensita;
 
-                AggiungiTitolo(rtb, "DETTAGLIO FIRMA #" + idx + " (" + f.NomeCampo + ")\n");
+                Color colEsito = !valida ? COL_GRANATA : (isFeq ? COL_VERDONE : (nonCensita ? COL_AMBRA : COL_BLU_SCURO));
+                Color colLivello = isFeq ? COL_VERDONE : (caNonCensita ? COL_AMBRA : COL_BLU_SCURO);
+
+                string listaAcronimo = !string.IsNullOrEmpty(f.CodicePaeseCa) && f.CodicePaeseCa.Equals("IT", StringComparison.OrdinalIgnoreCase)
+                    ? "TL-IT"
+                    : (!string.IsNullOrEmpty(f.CodicePaeseCa) ? "TL-" + f.CodicePaeseCa.ToUpperInvariant() : "EUTL");
+
+                string sintesi = !valida
+                    ? "FIRMA NON VALIDA"
+                    : (isFeq
+                        ? "FIRMA VALIDA (FEQ)"
+                        : (nonCensita
+                            ? "FIRMA INTEGRA (FEA — CA non in " + listaAcronimo + ")"
+                            : "FIRMA VALIDA (FEA)"));
+
+                AggiungiTitoloFirmaConSintesi(rtb, "DETTAGLIO FIRMA #" + idx + " (" + f.NomeCampo + ") — ", sintesi, colEsito);
                 AggiungiCoppia(rtb, "Esito Integrità: ", f.EsitoStr, colEsito, true);
                 AggiungiLivello(rtb, "Tipologia Firma eIDAS: ", f.LivelloStr, colLivello);
                 AggiungiCoppia(rtb, "Firmatario: ", f.Firmatario, COL_TESTO_BASE, true);
@@ -394,6 +466,9 @@ namespace eIDASign
 
                 AggiungiCoppia(rtb, "Catena Certification Authority: ", f.CatenaCa);
                 AggiungiCoppia(rtb, "Info / Punti Verifica CA: ", f.UrlCa);
+
+                Color colEutl = MappaColoreEutl(f.EutlColore);
+                AggiungiRigaEutl(rtb, "Verifica Lista Fiducia (EUTL): ", f.EutlVerificaStr, colEutl);
 
                 bool nonValAllaFirma = !string.IsNullOrEmpty(f.StatoFirmaStr) && f.StatoFirmaStr.Contains("NON valido");
                 Color colQuadre = nonValAllaFirma ? COL_GRANATA : colLivello;
@@ -414,6 +489,9 @@ namespace eIDASign
 
                     AggiungiCoppia(rtb, "Catena Certification Authority TSA: ", f.CatenaCaTsa);
                     AggiungiCoppia(rtb, "Info / Punti Verifica CA TSA: ", f.UrlCaTsa);
+
+                    Color colEutlTsa = MappaColoreEutl(f.EutlTsaColore);
+                    AggiungiRigaEutl(rtb, "Verifica TSA in EUTL: ", f.EutlTsaVerificaStr, colEutlTsa);
                 }
                 rtb.AppendText("\n");
                 idx++;
@@ -421,7 +499,31 @@ namespace eIDASign
             rtb.SelectionStart = 0;
         }
 
-        private void AggiungiTitolo(RichTextBox rtb, string txt) { rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold); rtb.SelectionColor = Color.FromArgb(2, 132, 199); rtb.AppendText(txt); }
+        private Color MappaColoreEutl(string categoria)
+        {
+            if (categoria == "VERDONE") return COL_VERDONE;
+            if (categoria == "BLU") return COL_BLU_SCURO;
+            if (categoria == "AMBRA") return COL_AMBRA;
+            if (categoria == "GRANATA") return COL_GRANATA;
+            return COL_TESTO_BASE;
+        }
+
+        private void AggiungiTitolo(RichTextBox rtb, string txt)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(2, 132, 199);
+            rtb.AppendText(txt);
+        }
+
+        private void AggiungiTitoloFirmaConSintesi(RichTextBox rtb, string prefisso, string sintesi, Color colSintesi)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(30, 41, 59);
+            rtb.AppendText(prefisso);
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = colSintesi;
+            rtb.AppendText(sintesi + "\n");
+        }
 
         private void AggiungiCoppia(RichTextBox rtb, string k, string v, Color? colVal = null, bool boldVal = false)
         {
@@ -431,6 +533,30 @@ namespace eIDASign
             rtb.SelectionFont = new Font(rtb.Font, boldVal ? FontStyle.Bold : FontStyle.Regular);
             rtb.SelectionColor = colVal ?? COL_TESTO_BASE;
             rtb.AppendText(v + "\n");
+        }
+
+        private void AggiungiRigaEutl(RichTextBox rtb, string k, string v, Color colPrimaRiga)
+        {
+            rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+            rtb.SelectionColor = Color.FromArgb(30, 41, 59);
+            rtb.AppendText(k);
+            string testo = v ?? "";
+            int nl = testo.IndexOf('\n');
+            if (nl > 0)
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colPrimaRiga;
+                rtb.AppendText(testo.Substring(0, nl));
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Regular);
+                rtb.SelectionColor = COL_TESTO_BASE;
+                rtb.AppendText(testo.Substring(nl) + "\n");
+            }
+            else
+            {
+                rtb.SelectionFont = new Font(rtb.Font, FontStyle.Bold);
+                rtb.SelectionColor = colPrimaRiga;
+                rtb.AppendText(testo + "\n");
+            }
         }
 
         private void AggiungiDataApposizione(RichTextBox rtb, string k, string v, Color colQuadre)

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * eIDASign - Software Open Source di Firma Digitale PAdES / CAdES / XAdES e Verifica eIDAS
  * Progettato e sviluppato da Ruggero Del Vecchio con la collaborazione di Google Gemini
  * Copyright (C) 2026 Ruggero Del Vecchio
@@ -10,6 +10,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Windows.Forms;
@@ -23,6 +25,94 @@ namespace eIDASign
         public static string TSA_URL = null;
         public static string TSA_USER = null;
         public static string TSA_PASS = null;
+
+        public static string NomeEVersioneApp
+        {
+            get
+            {
+                try
+                {
+                    Version v = Assembly.GetExecutingAssembly().GetName().Version;
+                    if (v != null && (v.Major > 0 || v.Minor > 0))
+                        return "eIDASign " + v.Major + "." + v.Minor;
+                }
+                catch { }
+                return "eIDASign 1.3";
+            }
+        }
+
+        private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hInstance, int threadId);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnhookWindowsHookEx(IntPtr idHook);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr idHook, int nCode, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+        [DllImport("kernel32.dll")]
+        private static extern int GetCurrentThreadId();
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        private const int WH_CBT = 5;
+        private const int HCBT_ACTIVATE = 5;
+
+        private static DialogResult MostraMessageBoxCentrata(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            IntPtr hHook = IntPtr.Zero;
+            IntPtr hOwner = IntPtr.Zero;
+
+            if (Form.ActiveForm != null)
+                hOwner = Form.ActiveForm.Handle;
+            else if (Application.OpenForms.Count > 0)
+                hOwner = Application.OpenForms[0].Handle;
+
+            HookProc callback = delegate(int nCode, IntPtr wParam, IntPtr lParam)
+            {
+                if (nCode == HCBT_ACTIVATE && hOwner != IntPtr.Zero)
+                {
+                    RECT rOwner, rDlg;
+                    if (GetWindowRect(hOwner, out rOwner) && GetWindowRect(wParam, out rDlg))
+                    {
+                        int dlgW = rDlg.Right - rDlg.Left;
+                        int dlgH = rDlg.Bottom - rDlg.Top;
+                        int x = rOwner.Left + ((rOwner.Right - rOwner.Left) - dlgW) / 2;
+                        int y = rOwner.Top + ((rOwner.Bottom - rOwner.Top) - dlgH) / 2;
+                        MoveWindow(wParam, x, y, dlgW, dlgH, false);
+                    }
+                    UnhookWindowsHookEx(hHook);
+                    hHook = IntPtr.Zero;
+                }
+                return CallNextHookEx(hHook, nCode, wParam, lParam);
+            };
+
+            hHook = SetWindowsHookEx(WH_CBT, callback, IntPtr.Zero, GetCurrentThreadId());
+            try
+            {
+                return MessageBox.Show(text, caption, buttons, icon);
+            }
+            finally
+            {
+                if (hHook != IntPtr.Zero)
+                    UnhookWindowsHookEx(hHook);
+            }
+        }
 
         [STAThread]
         static void Main(string[] args)
@@ -111,7 +201,7 @@ namespace eIDASign
                 EseguiFirmaInterna(inputFile, formato, cert, false, null, pagineSelezionate,
                     out nomeFirmatario, out enteCertificatore, out dataOraStr, out statoProfilo, out outputFile);
 
-                MessageBox.Show(
+                MostraMessageBoxCentrata(
                     "Documento firmato con successo!\n\n" +
                     "Firmatario: " + nomeFirmatario + "\n" +
                     "Ente: " + enteCertificatore + "\n" +
@@ -126,7 +216,7 @@ namespace eIDASign
             catch (Exception ex)
             {
                 string dettaglioInterno = ex.InnerException != null ? "\n\nCausa reale: " + ex.InnerException.Message : "";
-                MessageBox.Show(
+                MostraMessageBoxCentrata(
                     "Si è verificato un errore durante la firma:\n\n" + ex.Message + dettaglioInterno + "\n\nDettagli:\n" + ex.StackTrace,
                     "eIDASign - Errore",
                     MessageBoxButtons.OK,

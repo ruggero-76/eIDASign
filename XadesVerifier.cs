@@ -48,10 +48,23 @@ namespace eIDASign
                 if (c2 == null) continue;
 
                 BcX509.X509Certificate bcCert = DotNetUtilities.FromX509Certificate(c2);
+                EutlVerificationOutcome eutlRes = EutlManager.VerificaCertificatoFirma(c2, bcCert, dataVer);
+
                 string diag;
                 bool okInt = VerificaCrittograficaUniversaleXades(rawFileBytes, xmlDoc, sigEl, c2, bcCert, out diag);
                 DateTime? dtSig = EstraiSigningTimeXades(sigEl);
                 string statoFirma = dtSig.HasValue ? dtSig.Value.ToString("dd.MM.yyyy HH:mm:ss") + (dtSig.Value >= c2.NotBefore && dtSig.Value <= c2.NotAfter ? " [Valido alla firma]" : " [NON valido alla firma]") : "Data non incorporata nel nodo XAdES (Verifica riferita alla data selezionata)";
+
+                bool isQualificata = eutlRes.IsQualificato && !eutlRes.IsRevocatoInEutl;
+                string livelloBase = isQualificata
+                    ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)"
+                    : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)";
+
+                string esitoBase = !okInt
+                    ? "NON VALIDA — Documento XML alterato o firma corrotta" + diag
+                    : (eutlRes.IsRevocatoInEutl
+                        ? "NON VALIDA — Prestatore/Certificato revocato o non più attivo nella EUTL"
+                        : "VALIDA — Integrità crittografica della firma XML/XAdES verificata");
 
                 InfoFirmaVerificata info = new InfoFirmaVerificata
                 {
@@ -59,12 +72,17 @@ namespace eIDASign
                     Firmatario = TsaVerifierHelper.FormattaFirmatarioConCodice(c2, CertHelper.EstraiNomeFirmatario(c2)),
                     Ente = TsaVerifierHelper.FormattaEnteConVatIt(c2, true, CertHelper.EstraiEnteCertificatore(c2)),
                     Seriale = c2.SerialNumber,
-                    EsitoStr = okInt ? "VALIDA — Integrità crittografica della firma XML/XAdES verificata" : "NON VALIDA — Documento XML alterato o firma corrotta" + diag,
-                    LivelloStr = VerificaEngine.IsFeq(bcCert) ? "Firma Elettronica Qualificata (FEQ — Art. 25 Reg. UE 910/2014)" : "Firma Elettronica Avanzata (FEA — Art. 26 Reg. UE 910/2014 e Art. 21 CAD)",
+                    EsitoStr = esitoBase,
+                    LivelloStr = livelloBase,
                     StatoFirmaStr = statoFirma,
                     StatoVerificaStr = dataVer >= c2.NotBefore && dataVer <= c2.NotAfter ? "ATTIVO (Valido dal " + c2.NotBefore.ToString("dd.MM.yyyy") + " al " + c2.NotAfter.ToString("dd.MM.yyyy") + ")" : "SCADUTO il " + c2.NotAfter.ToString("dd.MM.yyyy"),
                     CatenaCa = VerificaEngine.CostruisciCatenaCaPulita(c2),
-                    UrlCa = VerificaEngine.EstraiUrlCaPuliti(bcCert)
+                    UrlCa = VerificaEngine.EstraiUrlCaPuliti(bcCert),
+                    EutlVerificaStr = eutlRes.TestoRigaReport,
+                    EutlColore = eutlRes.ColoreCategoria,
+                    EutlRevocato = eutlRes.IsRevocatoInEutl,
+                    EutlNonCensita = (eutlRes.ColoreCategoria == "AMBRA"),
+                    EutlNomeLista = eutlRes.NomeListaNazionale
                 };
                 CadesXadesTsaHelper.AnalizzaTsaEProfiloXades(sigEl, dataVer, info);
                 lista.Add(info);
@@ -72,6 +90,7 @@ namespace eIDASign
             }
             return lista;
         }
+
         private static bool VerificaCrittograficaUniversaleXades(byte[] rawFileBytes, XmlDocument xmlDoc, XmlElement sigEl, X509Certificate2 c2, BcX509.X509Certificate bcCert, out string diag)
         {
             diag = "";
@@ -222,6 +241,7 @@ namespace eIDASign
             }
             catch (Exception ex) { diag = " [FallbackEx: " + ex.Message + "]"; return false; }
         }
+
         private static IEnumerable<byte[]> GeneraVariantiCanonicheNodoRigide(XmlElement targetEl, string algUri, X509Certificate2 c2)
         {
             bool withComments = !string.IsNullOrEmpty(algUri) && algUri.Contains("withcomments");
@@ -315,6 +335,7 @@ namespace eIDASign
                 yield return ((MemoryStream)inc2.GetOutput(typeof(Stream))).ToArray();
             }
         }
+
         private static byte[] SerializzaW3CC14NStandard(XmlElement targetEl, bool withComments)
         {
             SortedDictionary<string, string> nsMap = new SortedDictionary<string, string>(StringComparer.Ordinal);

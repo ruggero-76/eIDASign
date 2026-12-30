@@ -19,7 +19,7 @@ namespace eIDASign
 
         private bool _usaCeralacca = false;
         private FormatoFirmaScelto _formato = FormatoFirmaScelto.PAdES;
-        private Button _tabPades, _tabCades, _tabXades, _btnFirma, _btnFirmaMassiva, _btnVer;
+        private Button _tabPades, _tabCades, _tabXades, _btnFirma, _btnFirmaMassiva, _btnVer, _btnAggiornaEutl;
         private Panel _pnlSwitch, _pnlInfo;
         private Control _pnlTsa;
         private GroupBox _grpPades, _grpCades, _grpXades;
@@ -160,24 +160,49 @@ namespace eIDASign
             _btnVer.Click += (s, e) => VerificaEngine.AvviaVerificaConCalendario(_formato);
             y += altezzaPulsanti + gapPulsanti;
 
+            int gapBottom = 5;
+            int wAggiorna = 292;
+            int wChiudi = LARGHEZZA_CONTENUTO - wAggiorna - gapBottom;
+
+            _btnAggiornaEutl = new Button
+            {
+                Text = "Aggiorna lista CA (EUTL)",
+                Location = new Point(MARGINE_LATERALE, y),
+                Size = new Size(wAggiorna, altezzaPulsanti),
+                BackColor = Color.FromArgb(240, 253, 244),
+                ForeColor = Color.FromArgb(21, 101, 52),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            _btnAggiornaEutl.FlatAppearance.BorderColor = Color.FromArgb(21, 101, 52);
+            _btnAggiornaEutl.FlatAppearance.BorderSize = 1;
+            _btnAggiornaEutl.Click += (s, e) =>
+            {
+                using (EutlUpdateForm frm = new EutlUpdateForm())
+                {
+                    frm.ShowDialog(this);
+                }
+            };
+
             Button btnChiudi = new Button
             {
                 Text = "Chiudi",
-                Location = new Point(MARGINE_LATERALE, y),
-                Size = new Size(LARGHEZZA_CONTENUTO, altezzaPulsanti),
-                BackColor = Color.FromArgb(248, 250, 252),
-                ForeColor = Color.FromArgb(100, 116, 139),
+                Location = new Point(MARGINE_LATERALE + wAggiorna + gapBottom, y),
+                Size = new Size(wChiudi, altezzaPulsanti),
+                BackColor = Color.FromArgb(254, 242, 242),
+                ForeColor = Color.FromArgb(153, 27, 27),
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.1f, FontStyle.Regular),
+                Font = new Font("Segoe UI", 9.1f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnChiudi.FlatAppearance.BorderColor = Color.FromArgb(153, 27, 27);
             btnChiudi.FlatAppearance.BorderSize = 1;
             btnChiudi.Click += (s, e) => this.Close();
             this.CancelButton = btnChiudi;
             y += altezzaPulsanti;
 
-            this.Controls.AddRange(new Control[] { _btnFirma, _btnFirmaMassiva, _btnVer, btnChiudi });
+            this.Controls.AddRange(new Control[] { _btnFirma, _btnFirmaMassiva, _btnVer, _btnAggiornaEutl, btnChiudi });
 
             this.ClientSize = new Size(MARGINE_LATERALE + LARGHEZZA_CONTENUTO + MARGINE_LATERALE, y + 12);
 
@@ -268,7 +293,7 @@ namespace eIDASign
 
             _chkPagineSpecifiche = new CheckBox
             {
-                Text = "Sigillo grafico su singola/e pagina/e e/o intervalli di pagine (opzionale)",
+                Text = "Sigillo grafico su singola/e pagina/e e/o intervallo/i di pagine (opzionale)",
                 Location = new Point(14, 129),
                 Size = new Size(LARGHEZZA_CONTENUTO - 28, 22),
                 Font = new Font("Segoe UI", 8.7f, FontStyle.Regular),
@@ -304,7 +329,7 @@ namespace eIDASign
             Color colorePunti = Color.FromArgb(51, 65, 85);
             int larghezzaTesto = LARGHEZZA_CONTENUTO - 28;
             int yCurr = 21;
-            int distaccoPuntiPx = 4; // ~1 mm a 96 DPI
+            int distaccoPuntiPx = 4;
 
             for (int i = 0; i < punti.Length; i++)
             {
