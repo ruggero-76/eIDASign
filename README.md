@@ -2,8 +2,25 @@
 
 **eIDASign** è un software libero (Open Source) per **Windows 7, 8, 8.1, 10 e 11** progettato per apporre la **Firma Elettronica Qualificata (FEQ)** e la **Firma Elettronica Avanzata (FEA)** — in modalità **singola o massiva** — nei tre formati standard europei **PAdES-B-LTV / LTA (`.pdf`)**, **CAdES-B-LTV / LTA (`.p7m`)** e **XAdES-B-LTV / LTA (`.xml`)** con supporto opzionale per **Marca Temporale (TSA RFC 3161)**, e per effettuare la **verifica crittografica e normativa** (singola o multi-file, anche retroattiva alla data/ora selezionata) con **controllo incrociato nell'Elenco di Fiducia Europeo (EUTL / TL-IT e 31 Paesi UE/SEE)** secondo il **Regolamento (UE) n. 910/2014 (eIDAS)**, lo standard tecnico **ETSI EN 319 102-1** e il **Codice dell'Amministrazione Digitale (D.Lgs. n. 82/2005 — CAD)**.
 
-> **Scarica subito l'ultima versione pronta per Windows (Installer `eIDASign_Setup_1.3.exe` e versione Portabile `.zip`):**  
+> **Scarica subito l'ultima versione pronta per Windows 7, 8, 8.1, 10 e 11 (Installer `eIDASign_Setup_1.3.exe` e versione Portabile `.zip`):**  
 > 👉 **[Vai alla pagina ufficiale Download / Releases](https://github.com/ruggero-76/eIDASign/releases)**
+
+### Installazione rapida su Windows 10 e Windows 11 tramite Microsoft WinGet
+
+Per gli utenti **Windows 10** e **Windows 11**, **eIDASign** è disponibile anche nel repository ufficiale dei pacchetti software Microsoft (**WinGet**) ed è rintracciabile, installabile e aggiornabile direttamente dal **Prompt dei comandi** (`cmd`) o da **Windows PowerShell** con i seguenti comandi:
+
+* **Cercare il pacchetto nel repository Microsoft:**
+  ```powershell
+  winget search RuggeroDelVecchio.eIDASign
+  ```
+* **Installare eIDASign:**
+  ```powershell
+  winget install RuggeroDelVecchio.eIDASign
+  ```
+* **Aggiornare eIDASign alle versioni successive:**
+  ```powershell
+  winget upgrade RuggeroDelVecchio.eIDASign
+  ```
 
 > ⚠️ **Nota importante sull'installazione in Windows (SmartScreen / Antivirus)**  
 > **eIDASign** è un progetto Open Source gratuito e senza scopo di lucro. Al momento gli eseguibili (`eIDASign_Setup_1.3.exe` e `eIDASign.exe`) non dispongono di una firma digitale commerciale (Code Signing), il cui costo elevato non è sostenibile per un progetto indipendente nelle fasi iniziali.  
